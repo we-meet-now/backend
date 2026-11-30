@@ -359,3 +359,5 @@ stompClient.activate();
 - `GET /api/chat/v1/chat-rooms`를 Authorization 헤더와 쿠키 없이 호출하면 HTTP `401`이어야 합니다.
 
 주의: `POST /api/chat/v1/chat-rooms/enter-room`에 Authorization 헤더와 브라우저 쿠키가 모두 없으면 현재 서버가 신규 게스트 자격증명을 발급하는 호환 동작을 합니다. 인증 실패 동작을 검증할 때는 이 요청을 무인증으로 보내지 말고, 목록 GET의 무인증 요청이나 잘못된 토큰/쿠키를 사용하세요.
+
+

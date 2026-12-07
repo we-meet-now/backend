@@ -219,6 +219,31 @@ public class ChatRoomService {
         return chatParticipantsRepository.existsByChatRoomIdAndUserId(roomId, userId);
     }
 
+    /** 입장코드가 해당 채팅방의 코드와 일치하면 참여자로 등록(이전 퇴장자는 재활성화)한다. */
+    @Transactional
+    public boolean joinByEnterCode(Long roomId, Long userId, String enterCode) {
+        if (roomId == null || userId == null || enterCode == null || enterCode.isBlank()) {
+            return false;
+        }
+        ChatRoom chatRoom = chatRoomRepository.findById(roomId).orElse(null);
+        if (chatRoom == null || !enterCode.trim().equals(chatRoom.getEnterCode())) {
+            return false;
+        }
+        ChatParticipant existing = chatParticipantsRepository
+                .findFirstByChatRoomIdAndUserId(roomId, userId).orElse(null);
+        if (existing != null) {
+            existing.setUseYn('Y');
+            chatParticipantsRepository.save(existing);
+        } else {
+            chatParticipantsRepository.save(ChatParticipant.builder()
+                    .chatRoomId(roomId)
+                    .userId(userId)
+                    .useYn('Y')
+                    .build());
+        }
+        return true;
+    }
+
     @Transactional
     public List<Long> inviteParticipants(
             Long roomId, Long inviterUserId, List<Long> invitedUserIdList, String authorizationHeader) {

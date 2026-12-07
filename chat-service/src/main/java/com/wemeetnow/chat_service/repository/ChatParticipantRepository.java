@@ -46,4 +46,6 @@ public interface ChatParticipantRepository extends JpaRepository<ChatParticipant
 
     @Query("SELECT CASE WHEN COUNT(cp) > 0 THEN true ELSE false END FROM ChatParticipant cp WHERE cp.chatRoomId = :roomId AND cp.userId = :userId AND cp.useYn = 'Y'")
     boolean existsByChatRoomIdAndUserId(Long roomId, Long userId);
+
+    java.util.Optional<ChatParticipant> findFirstByChatRoomIdAndUserId(Long chatRoomId, Long userId);
 }

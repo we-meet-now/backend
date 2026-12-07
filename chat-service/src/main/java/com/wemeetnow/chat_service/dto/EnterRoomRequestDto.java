@@ -15,4 +15,11 @@ public class EnterRoomRequestDto {
             requiredMode = Schema.RequiredMode.REQUIRED
     )
     private Long roomId;
+
+    @Schema(
+            description = "채팅방 입장코드. 아직 참여자가 아닌 로그인 사용자가 코드와 roomId가 일치하면 참여자로 등록됩니다.",
+            example = "12071632",
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED
+    )
+    private String enterCode;
 }

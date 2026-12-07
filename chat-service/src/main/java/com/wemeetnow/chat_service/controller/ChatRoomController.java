@@ -485,6 +485,7 @@ public class ChatRoomController {
                     "로그인 사용자와 모바일 게스트는 Authorization 헤더에 각각 AccessToken 또는 guestToken을 `Bearer <token>` 형식으로 보냅니다. " +
                     "브라우저 게스트는 Auth의 guest-browser-sessions API가 설정한 guest_session HttpOnly 쿠키를 사용합니다. " +
                     "요청 본문에는 roomId만 넣고 UUID와 userId는 보내지 마세요. " +
+                    "Authorization 헤더 인증 사용자가 아직 참여자가 아니어도 본문에 해당 채팅방의 enterCode를 함께 보내면 코드 검증 후 참여자로 등록되어 바로 입장합니다(enterCode 불일치 시 403). " +
                     "Authorization과 쿠키가 모두 없는 경우 신규 게스트 자격증명을 발급하는 하위 호환 동작이 실행됩니다. " +
                     "신규 브라우저 흐름은 먼저 Auth의 브라우저 세션 생성 API를 호출하고, 기존 게스트 흐름은 토큰 발급 API를 사용하세요."
     )
@@ -517,14 +518,14 @@ public class ChatRoomController {
     @PostMapping("/enter-room")
     public ResponseEntity<EnterRoomResponseDto> enterRoomAndMarkRead(
             @io.swagger.v3.oas.annotations.parameters.RequestBody(
-                    description = "입장할 채팅방 ID. UUID와 userId는 보내지 않습니다.",
+                    description = "입장할 채팅방 ID와 입장코드(enterCode, 미참여자 등록용). UUID와 userId는 보내지 않습니다.",
                     required = true,
                     content = @Content(
                             mediaType = "application/json",
                             schema = @Schema(implementation = EnterRoomRequestDto.class),
                             examples = @ExampleObject(
                                     name = "채팅방 입장",
-                                    value = "{\"roomId\":501}")))
+                                    value = "{\"roomId\":501,\"enterCode\":\"12071632\"}")))
             @RequestBody EnterRoomRequestDto requestDto,
             @Parameter(
                     name = HttpHeaders.AUTHORIZATION,
@@ -579,7 +580,8 @@ public class ChatRoomController {
                     }
                 }
 
-                if (!chatRoomService.isMember(requestDto.getRoomId(), userId)) {
+                if (!chatRoomService.isMember(requestDto.getRoomId(), userId)
+                        && !chatRoomService.joinByEnterCode(requestDto.getRoomId(), userId, requestDto.getEnterCode())) {
                     return ResponseEntity.status(HttpStatus.FORBIDDEN).body(EnterRoomResponseDto.builder()
                             .statusCode(ApiStatusCode.CHAT_ROOM_ACCESS_DENIED.getCode())
                             .statusMsg("채팅방 접근 권한이 없습니다.")

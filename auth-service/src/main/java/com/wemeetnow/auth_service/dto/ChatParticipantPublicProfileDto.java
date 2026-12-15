@@ -12,4 +12,5 @@ import lombok.NoArgsConstructor;
 public class ChatParticipantPublicProfileDto {
     private Long userId;
     private String username;
+    private String imgUrl;
 }

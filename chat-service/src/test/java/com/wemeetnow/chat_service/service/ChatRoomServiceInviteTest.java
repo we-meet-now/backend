@@ -90,6 +90,25 @@ class ChatRoomServiceInviteTest {
     }
 
     @Test
+    void returnsOtherParticipantImagesInJoinOrder() {
+        List<ChatParticipant> participants = List.of(
+                ChatParticipant.builder().chatRoomId(ROOM_ID).userId(11L).useYn('Y').build(),
+                ChatParticipant.builder().chatRoomId(ROOM_ID).userId(INVITER_ID).useYn('Y').build(),
+                ChatParticipant.builder().chatRoomId(ROOM_ID).userId(22L).useYn('Y').build()
+        );
+        when(chatParticipantRepository.findActiveParticipantsByRoomIdInJoinOrder(ROOM_ID))
+                .thenReturn(participants);
+        when(authServiceClient.getUserById(AUTHORIZATION, 11L)).thenReturn(userResponse(11L));
+        when(authServiceClient.getUserById(AUTHORIZATION, 22L)).thenReturn(userResponse(22L));
+
+        List<String> images = chatRoomService.getOtherParticipantImgUrlList(
+                ROOM_ID, INVITER_ID, AUTHORIZATION);
+
+        assertThat(images).containsExactly("https://example.com/avatar-11.png", "https://example.com/avatar-22.png");
+        verify(authServiceClient, never()).getUserById(AUTHORIZATION, INVITER_ID);
+    }
+
+    @Test
     void returnsEveryAlreadyInvitedUserWithoutPartiallyInvitingOthers() {
         List<Long> invitedIds = List.of(1L, 2L, 3L);
         when(chatRoomRepository.existsById(ROOM_ID)).thenReturn(true);
@@ -176,6 +195,7 @@ class ChatRoomServiceInviteTest {
         ChatParticipantPublicProfileDto user = ChatParticipantPublicProfileDto.builder()
                 .userId(userId)
                 .username("user-" + userId)
+                .imgUrl("https://example.com/avatar-" + userId + ".png")
                 .build();
         return CommonApiResponse.<ChatParticipantPublicProfileDto>builder()
                 .statusCode(ApiStatusCode.SUCCESS.getCode())

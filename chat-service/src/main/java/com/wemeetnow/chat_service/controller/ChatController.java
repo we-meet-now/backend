@@ -70,15 +70,31 @@ public class ChatController {
     @SendTo("/api/chat/v1/message/topic/public")
     public ChatResponseDto addUser(@Payload ChatDto chatMessageDto, Principal principal) throws Exception {
         Long userId = authenticatedUserId(principal);
-        sendRefreshedGuestToken((ChatUserPrincipal) principal);
-        String content = userId + " 님이 입장했습니다.";
-        log.info("chat participant joined: roomId={}, userId={}", chatMessageDto.getChatRoomId(), userId);
+        ChatUserPrincipal chatUser = (ChatUserPrincipal) principal;
+        sendRefreshedGuestToken(chatUser);
+
+        ChatType chatType = chatMessageDto.getChatType();
+        if (chatType == ChatType.ENTER && chatService.hasUserEnteredRoom(chatMessageDto.getChatRoomId(), userId)) {
+            return null;
+        }
+
+        String content;
+        if (chatType == ChatType.ENTER) {
+            content = userId + " 님이 입장했습니다.";
+            log.info("chat participant joined: roomId={}, userId={}", chatMessageDto.getChatRoomId(), userId);
+        } else if (chatType == ChatType.LEAVE) {
+            content = userId + " 님이 퇴장했습니다.";
+            log.info("chat participant left: roomId={}, userId={}", chatMessageDto.getChatRoomId(), userId);
+        } else {
+            throw new IllegalArgumentException("입장 이벤트는 ENTER 또는 LEAVE 유형이어야 합니다.");
+        }
+
         return chatService.saveMessage(
                 chatMessageDto.getChatRoomId(),
                 userId,
                 content,
-                ChatType.ENTER,
-                ((ChatUserPrincipal) principal).username()
+                chatType,
+                chatUser.username()
         );
     }
 

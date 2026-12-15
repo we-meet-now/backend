@@ -111,6 +111,35 @@ public class ChatRoomService {
         return chatRoomRepository.findByUserId(userId);
     }
 
+    public long countActiveParticipantsByRoomId(Long roomId) {
+        return chatParticipantsRepository.countByChatRoomIdAndUseYn(roomId, 'Y');
+    }
+
+    public List<String> getOtherParticipantImgUrlList(Long roomId, Long currentUserId, String authorizationHeader) {
+        if (authorizationHeader == null || authorizationHeader.isBlank()) {
+            return List.of();
+        }
+
+        return chatParticipantsRepository.findActiveParticipantsByRoomIdInJoinOrder(roomId).stream()
+                .filter(participant -> participant.getUserId() != null
+                        && !participant.getUserId().equals(currentUserId))
+                .limit(4)
+                .map(participant -> getParticipantImgUrl(authorizationHeader, participant.getUserId()))
+                .toList();
+    }
+
+    private String getParticipantImgUrl(String authorizationHeader, Long userId) {
+        var response = authServiceClient.getUserById(authorizationHeader, userId);
+        ChatParticipantPublicProfileDto profile = response != null ? response.getData() : null;
+        if (response == null
+                || !ApiStatusCode.SUCCESS.getCode().equals(response.getStatusCode())
+                || profile == null
+                || !userId.equals(profile.getUserId())) {
+            throw new IllegalStateException("Auth 서비스에서 유효한 참여자 프로필을 받지 못했습니다.");
+        }
+        return profile.getImgUrl();
+    }
+
     @Transactional
     public EnterRoomResponseDto enterRoomAndMarkRead(Long roomId, Long userId) {
         int markedCount = 0;

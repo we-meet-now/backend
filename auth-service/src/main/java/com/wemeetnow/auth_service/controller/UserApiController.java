@@ -455,7 +455,7 @@ public class UserApiController {
 
     @Operation(
             summary = "userId로 사용자 정보 조회",
-            description = "userId(PK)로 특정 사용자의 상세 정보를 조회합니다. MSA 서비스 간 내부 호출에 사용됩니다."
+            description = "userId(PK)로 특정 사용자의 공개 프로필(사용자 ID, 이름, 프로필 이미지 URL)을 조회합니다. MSA 서비스 간 내부 호출에 사용됩니다."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "사용자 정보 조회 성공", useReturnTypeSchema = true),
@@ -479,6 +479,7 @@ public class UserApiController {
         ChatParticipantPublicProfileDto responseDto = ChatParticipantPublicProfileDto.builder()
                 .userId(findUser.getId())
                 .username(findUser.getUsername())
+                .imgUrl(findUser.getImgUrl())
                 .build();
 
         return ResponseEntity.ok(CommonApiResponse.<ChatParticipantPublicProfileDto>builder()

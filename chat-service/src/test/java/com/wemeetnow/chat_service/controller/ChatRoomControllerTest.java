@@ -27,7 +27,9 @@ import jakarta.servlet.http.Cookie;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -66,6 +68,37 @@ class ChatRoomControllerTest {
         verify(chatService).isValidAccessToken("Bearer access-token");
         verify(chatService, never()).isValidGuestToken(
                 org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
+    }
+
+    @Test
+    void includesParticipantCountAndLatestMessageInRoomList() {
+        AuthUserResponse authUser = new AuthUserResponse();
+        authUser.setUserId(9L);
+        when(chatService.isValidAccessToken("Bearer access-token")).thenReturn(authUser);
+
+        ChatRoom room = ChatRoom.builder().chatRoomNm("모임방").build();
+        room.setChatRoomId(501L);
+        when(chatRoomService.findByUserId(9L)).thenReturn(List.of(room));
+        when(chatRoomService.countActiveParticipantsByRoomId(501L)).thenReturn(3L);
+        when(chatRoomService.getOtherParticipantImgUrlList(501L, 9L, "Bearer access-token"))
+                .thenReturn(List.of("https://example.com/avatar-1.png", "https://example.com/avatar-2.png"));
+        when(chatService.getNotReadCountByRoomIdAndUserId(501L, 9L)).thenReturn(2);
+
+        LocalDateTime sentAt = LocalDateTime.of(2026, 12, 15, 20, 56);
+        Chat latestMessage = mock(Chat.class);
+        when(latestMessage.getMessage()).thenReturn("오늘 몇 시에 만날까요?");
+        when(latestMessage.getInpDate()).thenReturn(sentAt);
+        when(chatService.findLatestChatByRoomId(501L)).thenReturn(Optional.of(latestMessage));
+
+        var response = controller.getChatRoomListByUserId("Bearer access-token", null);
+
+        var roomSummary = response.getBody().getData().getChatRoomList().get(0);
+        assertThat(roomSummary.getParticipantCount()).isEqualTo(3);
+        assertThat(roomSummary.getIsNotReadCount()).isEqualTo(2);
+        assertThat(roomSummary.getLastMessage()).isEqualTo("오늘 몇 시에 만날까요?");
+        assertThat(roomSummary.getLastMessageTime()).isEqualTo(sentAt);
+        assertThat(roomSummary.getParticipantImgUrlList()).containsExactly(
+                "https://example.com/avatar-1.png", "https://example.com/avatar-2.png");
     }
 
     @Test

@@ -92,14 +92,14 @@ public class ChatRoomController {
                     "교체하여 Execute를 누르세요. UUID query parameter는 하위 호환용이며 신규 요청에는 넣지 않습니다. " +
                     "신규 클라이언트는 AccessToken/guestToken 또는 guest_session 쿠키만 보내며 UUID는 URL과 요청 본문에 넣지 않습니다. " +
                     "서버가 인증 자격증명에서 UUID를 확인합니다. 신규 요청은 guestToken 또는 AccessToken만 보내고 UUID와 refreshToken은 보내지 않습니다. " +
-                    "성공 시 참여 채팅방과 채팅방별 미읽음 메시지 수를 반환합니다. " +
+                    "성공 시 현재 사용자가 참여 중인 채팅방별로 활성 참여자 수(현재 사용자 포함), 본인을 제외한 참여자의 프로필 이미지 URL(입장 순), 마지막 메시지와 작성 시각, 미읽음 메시지 수를 반환합니다. " +
                     "Swagger UI에서는 Authorization 예시를 실제 AccessToken 또는 guestToken으로 교체하세요. 브라우저 쿠키 방식은 Auth와 Chat을 같은 공개 API 호스트로 호출해야 합니다."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "채팅방 목록 조회 성공",
                     content = @Content(schema = @Schema(implementation = CommonApiResponse.class), examples = {
                             @ExampleObject(name = "로그인 사용자 성공", summary = "AccessToken으로 목록 조회",
-                                    value = "{\"statusCode\":\"2000\",\"data\":{\"loginedUserId\":123,\"chatRoomList\":[{\"chatRoom\":{\"chatRoomId\":501,\"chatRoomNm\":\"A 테스트 모임\"},\"isNotReadCount\":2}]},\"message\":\"채팅방 목록 조회 성공\"}"),
+                                    value = "{\"statusCode\":\"2000\",\"data\":{\"loginedUserId\":123,\"chatRoomList\":[{\"chatRoom\":{\"chatRoomId\":501,\"chatRoomNm\":\"A 테스트 모임\"},\"isNotReadCount\":2,\"participantCount\":3,\"lastMessage\":\"오늘 몇 시에 만날까요?\",\"lastMessageTime\":\"2026-12-15T20:56:00\",\"participantImgUrlList\":[\"https://example.com/avatar.png\",\"https://example.com/avatar2.png\"]}]},\"message\":\"채팅방 목록 조회 성공\"}"),
                             @ExampleObject(name = "비로그인 게스트 성공", summary = "guestToken으로 목록 조회",
                                     value = "{\"statusCode\":\"2000\",\"data\":{\"loginedUserId\":456,\"chatRoomList\":[]},\"message\":\"채팅방 목록 조회 성공\"}")
                     })),
@@ -175,10 +175,18 @@ public class ChatRoomController {
         List<ChatRoom> chatRoomList = chatRoomService.findByUserId(loginedUserId);
 
         List<ChatRoomWithNotReadCountDto> chatRoomListWithNotReadCount = chatRoomList.stream()
-                .map(chatRoom -> new ChatRoomWithNotReadCountDto(
-                        chatRoom,
-                        chatService.getNotReadCountByRoomIdAndUserId(chatRoom.getChatRoomId(), loginedUserId)
-                ))
+                .map(chatRoom -> {
+                    Long roomId = chatRoom.getChatRoomId();
+                    Chat lastMessage = chatService.findLatestChatByRoomId(roomId).orElse(null);
+                    return new ChatRoomWithNotReadCountDto(
+                            chatRoom,
+                            chatService.getNotReadCountByRoomIdAndUserId(roomId, loginedUserId),
+                            chatRoomService.countActiveParticipantsByRoomId(roomId),
+                            lastMessage != null ? lastMessage.getMessage() : null,
+                            lastMessage != null ? lastMessage.getInpDate() : null,
+                            chatRoomService.getOtherParticipantImgUrlList(roomId, loginedUserId, token)
+                    );
+                })
                 .toList();
 
         ChatRoomListResponseDto responseDto = ChatRoomListResponseDto.builder()

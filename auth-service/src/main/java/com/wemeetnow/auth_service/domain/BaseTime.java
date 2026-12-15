@@ -28,10 +28,14 @@ public class BaseTime {
     private LocalDateTime mdfyDate;
 
     @CreatedBy
-    @Column(name = "inp_user_id", updatable = false)
+    @Column(name = "inp_user_id")
     private String inpUserId;
 
     @LastModifiedBy
     @Column(name = "mdfy_user_id")
     private String mdfyUserId;
+
+    public void setInpUserId(String inpUserId) {
+        this.inpUserId = inpUserId;
+    }
 }

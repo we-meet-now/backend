@@ -83,6 +83,59 @@ class ChatControllerTest {
     }
 
     @Test
+    void savesOnlyTheFirstRoomEntryEvent() throws Exception {
+        ChatDto chatDto = new ChatDto();
+        chatDto.setChatRoomId(13L);
+        chatDto.setChatType(ChatType.ENTER);
+        ChatResponseDto expected = mock(ChatResponseDto.class);
+        when(chatService.hasUserEnteredRoom(13L, 42L)).thenReturn(false);
+        when(chatService.saveMessage(13L, 42L, "42 님이 입장했습니다.", ChatType.ENTER, "member-name"))
+                .thenReturn(expected);
+
+        ChatResponseDto response = chatController.addUser(
+                chatDto, principal(42L, null, false, "member-name"));
+
+        assertThat(response).isSameAs(expected);
+        verify(chatService).saveMessage(13L, 42L, "42 님이 입장했습니다.", ChatType.ENTER, "member-name");
+    }
+
+    @Test
+    void doesNotSaveOrBroadcastRepeatedRoomEntry() throws Exception {
+        ChatDto chatDto = new ChatDto();
+        chatDto.setChatRoomId(13L);
+        chatDto.setChatType(ChatType.ENTER);
+        when(chatService.hasUserEnteredRoom(13L, 42L)).thenReturn(true);
+
+        ChatResponseDto response = chatController.addUser(
+                chatDto, principal(42L, null, false, "member-name"));
+
+        assertThat(response).isNull();
+        verify(chatService).hasUserEnteredRoom(13L, 42L);
+        org.mockito.Mockito.verify(chatService, org.mockito.Mockito.never())
+                .saveMessage(org.mockito.ArgumentMatchers.anyLong(),
+                        org.mockito.ArgumentMatchers.anyLong(),
+                        org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.any(),
+                        org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void storesLeaveEventAsLeaveInsteadOfEntry() throws Exception {
+        ChatDto chatDto = new ChatDto();
+        chatDto.setChatRoomId(13L);
+        chatDto.setChatType(ChatType.LEAVE);
+        ChatResponseDto expected = mock(ChatResponseDto.class);
+        when(chatService.saveMessage(13L, 42L, "42 님이 퇴장했습니다.", ChatType.LEAVE, "member-name"))
+                .thenReturn(expected);
+
+        ChatResponseDto response = chatController.addUser(
+                chatDto, principal(42L, null, false, "member-name"));
+
+        assertThat(response).isSameAs(expected);
+        verify(chatService).saveMessage(13L, 42L, "42 님이 퇴장했습니다.", ChatType.LEAVE, "member-name");
+    }
+
+    @Test
     void sendsRefreshedGuestTokenOnlyToAuthenticatedUserQueue() throws Exception {
         ChatDto chatDto = new ChatDto();
         chatDto.setChatRoomId(13L);

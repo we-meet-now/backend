@@ -20,7 +20,7 @@ import java.util.UUID;
 @Entity
 @Getter
 @Setter
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@NoArgsConstructor(access = AccessLevel.PUBLIC)
 @ToString
 @Table(name = "user_middle_start")
 public class UserMiddleStart extends BaseTime {

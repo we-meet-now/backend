@@ -58,13 +58,12 @@ public class ChatParticipantController {
      */
     @Operation(
             summary = "채팅방 참여자 목록 조회",
-            description = "채팅방 ID로 해당 채팅방에 참여 중인 사용자 ID 목록과 " +
-                          "각 사용자의 상세 정보(이름, 이메일, 프로필 등)를 반환합니다. " +
+            description = "요청자가 활성 참여자인 채팅방의 활성 참여자를 입장 순서대로 조회하고, 각 사용자의 공개 프로필(이름, 프로필 이미지 URL)을 반환합니다. " +
                           "Authorization 헤더의 JWT 토큰으로 요청자를 식별합니다."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "참여자 목록 조회 성공",
-                    content = @Content(schema = @Schema(implementation = ChatParticipantsResponseDto.class))),
+                    content = @Content(schema = @Schema(implementation = CommonApiResponse.class))),
             @ApiResponse(responseCode = "500", description = "서버 오류 (토큰 인증 실패, 잘못된 roomId 등)",
                     content = @Content(schema = @Schema(implementation = CommonApiResponse.class)))
     })
@@ -75,8 +74,7 @@ public class ChatParticipantController {
         log.info("getChatParticipants roomId: {}", roomId);
 
         String authorizationHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
-        String accessToken = authorizationHeader.replace("Bearer ", "");
-        AuthUserDto authUserDto = commonService.fetchUserFromAuthService(accessToken);
+        AuthUserDto authUserDto = commonService.fetchUserFromAuthService(authorizationHeader);
         Long loginedUserId = authUserDto.getUserId();
 
         List<Long> userIdList = chatParticipantService.findByChatRoomId(roomId, loginedUserId);

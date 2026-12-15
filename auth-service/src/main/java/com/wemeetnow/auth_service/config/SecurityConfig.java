@@ -61,6 +61,7 @@ public class SecurityConfig {
                                  .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/users/create-random-username")).permitAll()
                                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/email/**")).permitAll()
                                  .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/users/no-login/guest-browser-sessions/**")).permitAll()
+                                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/users/no-login/middle-crafts/**")).permitAll()
                                  .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/users/no-login/**")).permitAll()
                                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/users/is-guest-token")).permitAll()
                                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/users/get-guest-id")).permitAll() // 게스트 토큰 검증은 컨트롤러에서 직접 수행

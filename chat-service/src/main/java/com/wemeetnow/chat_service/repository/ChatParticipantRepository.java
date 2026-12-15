@@ -14,12 +14,17 @@ import java.util.List;
 public interface ChatParticipantRepository extends JpaRepository<ChatParticipant, Long> {
     @Query(value = """
         SELECT cp.user_id
-        FROM user u
-        JOIN chat_participant cp
-            ON u.user_id = cp.user_id
+        FROM chat_participant cp
         WHERE cp.chat_room_id = :roomId
           AND cp.use_yn = 'Y'
-          AND cp.user_id = :userId
+          AND EXISTS (
+              SELECT 1
+              FROM chat_participant requesting_user
+              WHERE requesting_user.chat_room_id = :roomId
+                AND requesting_user.user_id = :userId
+                AND requesting_user.use_yn = 'Y'
+          )
+        ORDER BY cp.inp_date ASC, cp.chat_participant_id ASC
         """, nativeQuery = true)
     List<Long> findByChatRoomId(@Param("roomId") Long roomId, @Param("userId") Long userId);
 
@@ -48,4 +53,14 @@ public interface ChatParticipantRepository extends JpaRepository<ChatParticipant
     boolean existsByChatRoomIdAndUserId(Long roomId, Long userId);
 
     java.util.Optional<ChatParticipant> findFirstByChatRoomIdAndUserId(Long chatRoomId, Long userId);
+
+    long countByChatRoomIdAndUseYn(Long chatRoomId, char useYn);
+
+    @Query("""
+            SELECT cp FROM ChatParticipant cp
+            WHERE cp.chatRoomId = :roomId
+              AND cp.useYn = 'Y'
+            ORDER BY cp.inpDate ASC, cp.chatParticipantId ASC
+            """)
+    List<ChatParticipant> findActiveParticipantsByRoomIdInJoinOrder(@Param("roomId") Long roomId);
 }

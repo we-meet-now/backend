@@ -31,6 +31,7 @@ class UserPublicProfileTest {
                 .email("private@example.com")
                 .phoneNumber("01012345678")
                 .build();
+        user.setImgUrl("https://example.com/avatar.png");
         ReflectionTestUtils.setField(user, "id", 7L);
         when(userService.getUserById(7L)).thenReturn(Optional.of(user));
 
@@ -40,6 +41,7 @@ class UserPublicProfileTest {
 
         assertThat(response.at("/data/userId").asLong()).isEqualTo(7L);
         assertThat(response.at("/data/username").asText()).isEqualTo("chat-user");
+        assertThat(response.at("/data/imgUrl").asText()).isEqualTo("https://example.com/avatar.png");
         assertThat(response.at("/data/email").isMissingNode()).isTrue();
         assertThat(response.at("/data/phoneNumber").isMissingNode()).isTrue();
     }

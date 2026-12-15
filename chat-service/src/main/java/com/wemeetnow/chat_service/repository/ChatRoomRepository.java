@@ -10,11 +10,12 @@ import java.util.List;
 @Repository
 public interface ChatRoomRepository extends JpaRepository<ChatRoom, Long> {
     @Query(value = """
-            SELECT cr.*
+            SELECT DISTINCT cr.*
             FROM chat_room cr
             JOIN chat_participant cp 
                 ON cr.chat_room_id = cp.chat_room_id
-            WHERE cp.user_id = :userId  
+            WHERE cp.user_id = :userId
+              AND cp.use_yn = 'Y'
             """, nativeQuery = true)
     List<ChatRoom> findByUserId(@Param("userId") Long userId);
 }

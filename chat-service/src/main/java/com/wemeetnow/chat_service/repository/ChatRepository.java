@@ -1,6 +1,7 @@
 package com.wemeetnow.chat_service.repository;
 
 import com.wemeetnow.chat_service.domain.Chat;
+import com.wemeetnow.chat_service.domain.enums.ChatType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -8,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public interface ChatRepository extends JpaRepository<Chat, Long> {
@@ -33,4 +35,11 @@ public interface ChatRepository extends JpaRepository<Chat, Long> {
     @Query("SELECT COUNT(c) FROM Chat c WHERE c.chatRoomId = :roomId AND c.chatId NOT IN (" +
             "SELECT cr.chatId FROM ChatRead cr WHERE cr.userId = :userId)")
     int countNotReadByRoomIdAndUserId(@Param("roomId") Long roomId, @Param("userId") Long userId);
+
+    Optional<Chat> findFirstByChatRoomIdAndDeleteYnOrderByInpDateDescChatIdDesc(
+            Long chatRoomId,
+            char deleteYn
+    );
+
+    boolean existsByChatRoomIdAndUserIdAndChatType(Long chatRoomId, Long userId, ChatType chatType);
 }

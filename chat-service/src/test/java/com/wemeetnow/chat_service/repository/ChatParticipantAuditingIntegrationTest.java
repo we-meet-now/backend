@@ -3,6 +3,9 @@ package com.wemeetnow.chat_service.repository;
 import com.wemeetnow.chat_service.config.common.CurrentUserAuditorAware;
 import com.wemeetnow.chat_service.domain.ChatParticipant;
 import com.wemeetnow.chat_service.domain.ChatRoom;
+import com.wemeetnow.chat_service.domain.Chat;
+import com.wemeetnow.chat_service.domain.enums.ChatType;
+import com.wemeetnow.chat_service.repository.ChatRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.junit.jupiter.api.AfterEach;
@@ -35,6 +38,9 @@ class ChatParticipantAuditingIntegrationTest {
 
     @Autowired
     private ChatRoomRepository chatRoomRepository;
+
+    @Autowired
+    private ChatRepository chatRepository;
 
     @PersistenceContext
     private EntityManager entityManager;
@@ -77,6 +83,45 @@ class ChatParticipantAuditingIntegrationTest {
         assertThat(updatedRoom.getInpUserId()).isEqualTo("13");
         assertThat(updatedRoom.getMdfyUserId()).isEqualTo("42");
         assertThat(updatedRoom.getMdfyDate()).isNotNull();
+    }
+
+    @Test
+    void countsActiveRoomParticipantsIncludingTheCurrentUser() {
+        ChatRoom room = chatRoomRepository.saveAndFlush(ChatRoom.builder()
+                .chatRoomNm("group room")
+                .build());
+        chatParticipantRepository.saveAllAndFlush(List.of(
+                ChatParticipant.builder().chatRoomId(room.getChatRoomId()).userId(13L).useYn('Y').build(),
+                ChatParticipant.builder().chatRoomId(room.getChatRoomId()).userId(42L).useYn('Y').build(),
+                ChatParticipant.builder().chatRoomId(room.getChatRoomId()).userId(84L).useYn('Y').build(),
+                ChatParticipant.builder().chatRoomId(room.getChatRoomId()).userId(96L).useYn('N').build()
+        ));
+
+        assertThat(chatParticipantRepository.countByChatRoomIdAndUseYn(room.getChatRoomId(), 'Y'))
+                .isEqualTo(3);
+        assertThat(chatParticipantRepository.findActiveParticipantsByRoomIdInJoinOrder(room.getChatRoomId()))
+                .extracting(ChatParticipant::getUserId)
+                .containsExactly(13L, 42L, 84L);
+        assertThat(chatParticipantRepository.findByChatRoomId(room.getChatRoomId(), 13L))
+                .containsExactly(13L, 42L, 84L);
+        assertThat(chatParticipantRepository.findByChatRoomId(room.getChatRoomId(), 999L)).isEmpty();
+        assertThat(chatRoomRepository.findByUserId(13L))
+                .extracting(ChatRoom::getChatRoomId)
+                .containsExactly(room.getChatRoomId());
+    }
+
+    @Test
+    void tracksFirstEntryPerUserAndRoomOnly() {
+        chatRepository.saveAndFlush(Chat.builder()
+                .chatRoomId(5L)
+                .userId(13L)
+                .message("entered")
+                .chatType(ChatType.ENTER)
+                .build());
+
+        assertThat(chatRepository.existsByChatRoomIdAndUserIdAndChatType(5L, 13L, ChatType.ENTER)).isTrue();
+        assertThat(chatRepository.existsByChatRoomIdAndUserIdAndChatType(5L, 42L, ChatType.ENTER)).isFalse();
+        assertThat(chatRepository.existsByChatRoomIdAndUserIdAndChatType(8L, 13L, ChatType.ENTER)).isFalse();
     }
 
     @Test

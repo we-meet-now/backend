@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 @Service
 @Slf4j
@@ -168,5 +169,13 @@ public class ChatService {
 
     public int getNotReadCountByRoomIdAndUserId(Long roomId, Long userId) {
         return chatRepository.countNotReadByRoomIdAndUserId(roomId, userId);
+    }
+
+    public boolean hasUserEnteredRoom(Long roomId, Long userId) {
+        return chatRepository.existsByChatRoomIdAndUserIdAndChatType(roomId, userId, ChatType.ENTER);
+    }
+
+    public Optional<Chat> findLatestChatByRoomId(Long roomId) {
+        return chatRepository.findFirstByChatRoomIdAndDeleteYnOrderByInpDateDescChatIdDesc(roomId, 'N');
     }
 }

@@ -20,7 +20,10 @@ public enum ErrorCode {
     // 게스트 인증 관련 에러
     GUEST_USER_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "5051", "게스트 토큰 생성 중 사용자 생성에 실패했습니다."),
     GUEST_TOKEN_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "5050", "게스트 토큰 생성에 실패했습니다."),
-    GUEST_SESSION_UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "4010", "게스트 세션이 유효하지 않거나 만료되었습니다.");
+    GUEST_SESSION_UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "4010", "게스트 세션이 유효하지 않거나 만료되었습니다."),
+    MIDDLE_CRAFT_NOT_FOUND(HttpStatus.NOT_FOUND, "4043", "공유 공간을 찾을 수 없습니다."),
+    MIDDLE_START_NOT_FOUND(HttpStatus.NOT_FOUND, "4044", "출발지 정보를 찾을 수 없습니다."),
+    MIDDLE_START_LIMIT_EXCEEDED(HttpStatus.BAD_REQUEST, "4001", "공유 공간의 참여자는 최대 10명입니다.");
 
     private final HttpStatus httpStatus;
     private final String code;

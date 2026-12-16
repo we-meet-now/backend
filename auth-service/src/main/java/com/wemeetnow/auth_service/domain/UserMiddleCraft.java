@@ -41,4 +41,7 @@ public class UserMiddleCraft extends BaseTime {
 
     @Column(name = "dest_place_url", length = 500)
     private String destPlaceUrl;
+
+    @Column(name = "creator_participant_key", length = 100)
+    private String creatorParticipantKey;
 }

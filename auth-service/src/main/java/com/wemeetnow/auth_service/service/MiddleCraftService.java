@@ -30,27 +30,36 @@ public class MiddleCraftService {
     private final UserMiddleStartRepository startRepository;
 
     @Transactional
-    public MiddleCraftDetailResponseDto create(MiddleCraftCreateRequestDto request) {
+    public MiddleCraftDetailResponseDto create(
+            MiddleCraftCreateRequestDto request,
+            String creatorParticipantKey
+    ) {
         UserMiddleCraft craft = new UserMiddleCraft();
+        craft.setCreatorParticipantKey(creatorParticipantKey);
         applyCraft(craft, request.getDestName(), request.getDestAddr(), request.getDestLat(),
                 request.getDestLng(), request.getDestPlaceUrl());
         craftRepository.save(craft);
 
         if (request.getStart() != null) {
-            createStart(craft.getUserMiddleCraftId(), request.getStart(), null);
+            createStart(craft.getUserMiddleCraftId(), request.getStart(), creatorParticipantKey);
         }
-        return get(craft.getUserMiddleCraftId(), null);
+        return get(craft.getUserMiddleCraftId(), creatorParticipantKey);
     }
 
     public MiddleCraftDetailResponseDto get(UUID craftId, String participantKey) {
         UserMiddleCraft craft = findCraft(craftId);
-        List<MiddleStartResponseDto> starts = startRepository
-                .findAllByUserMiddleCraft_UserMiddleCraftIdOrderByInpDateAsc(craftId)
+        List<UserMiddleStart> craftStarts = startRepository
+                .findAllByUserMiddleCraft_UserMiddleCraftIdOrderByInpDateAsc(craftId);
+        String creatorParticipantKey = getCreatorParticipantKey(craft, craftStarts);
+        List<MiddleStartResponseDto> starts = craftStarts
                 .stream()
                 .map(start -> toStartResponse(start, participantKey))
                 .toList();
         return MiddleCraftDetailResponseDto.builder()
-                .craft(toCraftResponse(craft))
+                .craft(toCraftResponse(
+                        craft,
+                        participantKey != null && participantKey.equals(creatorParticipantKey)
+                ))
                 .starts(starts)
                 .build();
     }
@@ -63,7 +72,7 @@ public class MiddleCraftService {
         UserMiddleCraft craft = findCraft(craftId);
         applyCraft(craft, request.getDestName(), request.getDestAddr(), request.getDestLat(),
                 request.getDestLng(), request.getDestPlaceUrl());
-        return toCraftResponse(craft);
+        return toCraftResponse(craft, false);
     }
 
     @Transactional
@@ -80,9 +89,16 @@ public class MiddleCraftService {
             String participantKey
     ) {
         UserMiddleCraft craft = findCraft(craftId);
-        if (startRepository.findAllByUserMiddleCraft_UserMiddleCraftIdOrderByInpDateAsc(craftId).size()
-                >= MAX_STARTS) {
+        List<UserMiddleStart> craftStarts = startRepository
+                .findAllByUserMiddleCraft_UserMiddleCraftIdOrderByInpDateAsc(craftId);
+        if (craftStarts.size() >= MAX_STARTS) {
             throw new CustomException(ErrorCode.MIDDLE_START_LIMIT_EXCEEDED);
+        }
+        if (craft.getCreatorParticipantKey() == null) {
+            craft.setCreatorParticipantKey(getCreatorParticipantKey(craft, craftStarts));
+            if (craft.getCreatorParticipantKey() == null && craftStarts.isEmpty()) {
+                craft.setCreatorParticipantKey(participantKey);
+            }
         }
         validateStart(request);
         UserMiddleStart start = new UserMiddleStart();
@@ -112,8 +128,20 @@ public class MiddleCraftService {
 
     @Transactional
     public void deleteStart(UUID craftId, UUID startId, String participantKey) {
+        UserMiddleCraft craft = findCraft(craftId);
         UserMiddleStart start = findStart(craftId, startId);
-        if (participantKey == null || !participantKey.equals(start.getInpUserId())) {
+        String creatorParticipantKey = craft.getCreatorParticipantKey();
+        if (creatorParticipantKey == null) {
+            List<UserMiddleStart> craftStarts = startRepository
+                    .findAllByUserMiddleCraft_UserMiddleCraftIdOrderByInpDateAsc(craftId);
+            creatorParticipantKey = getCreatorParticipantKey(craft, craftStarts);
+            if (creatorParticipantKey != null) {
+                craft.setCreatorParticipantKey(creatorParticipantKey);
+            }
+        }
+        boolean ownsStart = participantKey != null && participantKey.equals(start.getInpUserId());
+        boolean isCreator = participantKey != null && participantKey.equals(creatorParticipantKey);
+        if (!ownsStart && !isCreator) {
             throw new CustomException(ErrorCode.MIDDLE_START_NOT_FOUND);
         }
         startRepository.delete(start);
@@ -131,6 +159,15 @@ public class MiddleCraftService {
             throw new CustomException(ErrorCode.MIDDLE_START_NOT_FOUND);
         }
         return start;
+    }
+
+    private String getCreatorParticipantKey(UserMiddleCraft craft, List<UserMiddleStart> craftStarts) {
+        if (craft.getCreatorParticipantKey() != null) return craft.getCreatorParticipantKey();
+        return craftStarts.stream()
+                .map(UserMiddleStart::getInpUserId)
+                .filter(participantKey -> participantKey != null && !participantKey.isBlank())
+                .findFirst()
+                .orElse(null);
     }
 
     private void validateStart(MiddleStartRequestDto request) {
@@ -175,7 +212,7 @@ public class MiddleCraftService {
         start.setTravelTime(request.getTravelTime());
     }
 
-    private MiddleCraftResponseDto toCraftResponse(UserMiddleCraft craft) {
+    private MiddleCraftResponseDto toCraftResponse(UserMiddleCraft craft, boolean isCreator) {
         return MiddleCraftResponseDto.builder()
                 .craftId(craft.getUserMiddleCraftId())
                 .destName(craft.getDestName())
@@ -183,6 +220,7 @@ public class MiddleCraftService {
                 .destLat(stringValue(craft.getDestLat()))
                 .destLng(stringValue(craft.getDestLng()))
                 .destPlaceUrl(craft.getDestPlaceUrl())
+                .creator(isCreator)
                 .build();
     }
 

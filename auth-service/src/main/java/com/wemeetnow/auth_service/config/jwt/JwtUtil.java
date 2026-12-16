@@ -108,6 +108,55 @@ public class JwtUtil {
                 .orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
     }
 
+    public String getParticipantKey(HttpServletRequest request) {
+        return getParticipantKey(request, false);
+    }
+
+    public String getOptionalParticipantKey(HttpServletRequest request) {
+        return getParticipantKey(request, true);
+    }
+
+    public String getPersistedUserId(HttpServletRequest request) {
+        String token = getValidatedBearerToken(request, true);
+        if (token == null) return null;
+        if (hasUUID(token)) {
+            String uuid = getUUID(token);
+            if (uuid == null) throw new CustomException(ErrorCode.UNAUTHORIZED);
+            return userRepository.findByUuid(uuid)
+                    .map(User::getId)
+                    .map(String::valueOf)
+                    .orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
+        }
+        return String.valueOf(getAuthenticatedUser(request).getId());
+    }
+
+    private String getParticipantKey(HttpServletRequest request, boolean allowAnonymous) {
+        String token = getValidatedBearerToken(request, allowAnonymous);
+        if (token == null) return null;
+        if (hasUUID(token)) {
+            String uuid = getUUID(token);
+            if (uuid == null || userRepository.findByUuid(uuid).isEmpty()) {
+                throw new CustomException(ErrorCode.UNAUTHORIZED);
+            }
+            return "guest:" + uuid;
+        }
+        return "user:" + getAuthenticatedUser(request).getId();
+    }
+
+    private String getValidatedBearerToken(HttpServletRequest request, boolean allowAnonymous) {
+        if (request == null) throw new CustomException(ErrorCode.UNAUTHORIZED);
+        String authorizationHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (authorizationHeader == null && allowAnonymous) return null;
+        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+        String token = authorizationHeader.substring("Bearer ".length()).trim();
+        if (token.isEmpty() || isExpired(token)) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED);
+        }
+        return token;
+    }
+
     private static Key getSigningKey(String secretKey) {
         byte[] keyBytes = secretKey.getBytes(StandardCharsets.UTF_8);
         return Keys.hmacShaKeyFor(keyBytes);
@@ -193,7 +242,10 @@ public class JwtUtil {
 
     public static Boolean validateToken(String token) {
         try {
-            Jwts.parser().setSigningKey(SECRET_KEY).parseClaimsJws(token);
+            Jwts.parserBuilder()
+                    .setSigningKey(getSigningKey(SECRET_KEY))
+                    .build()
+                    .parseClaimsJws(token);
             return !isExpired(token);
         } catch(SecurityException | MalformedJwtException e) {
             log.error("Invalid JWT signature");

@@ -42,6 +42,18 @@ public class UserPlace extends BaseTime {
     @Column(name = "order_seq", length = 10)
     private String orderSeq;
 
+    @Column(name = "place_type", length = 10)
+    private String placeType;
+
+    @Column(name = "nickname", length = 100)
+    private String nickname;
+
+    @Column(name = "latitude")
+    private Double latitude;
+
+    @Column(name = "longitude")
+    private Double longitude;
+
     @Builder
     public UserPlace(User user, String startPlaceNm, String startPlaceDesc, String postCd, String addr, String detailAddr, String orderSeq) {
         this.user = user;

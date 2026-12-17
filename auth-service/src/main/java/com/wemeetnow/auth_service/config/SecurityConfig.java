@@ -45,6 +45,8 @@ public class SecurityConfig {
                                  .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/api/auth/v1/users/all")).permitAll()
                                  .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/api/auth/v1/friends/all")).permitAll()
                                  .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/users/get-user-info")).authenticated()
+                                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/user-places/**")).authenticated()
+                                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/user-places")).authenticated()
                                  .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/api/auth/v1/friends/invitations")).authenticated()
                                  // Guest tokens do not establish a SecurityContext, so the controller validates both token types.
                                  .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.POST, "/api/auth/v1/users/set-username")).permitAll()

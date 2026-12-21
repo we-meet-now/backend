@@ -3,6 +3,7 @@ package com.wemeetnow.chat_service.service;
 import com.wemeetnow.chat_service.client.AuthServiceClient;
 import com.wemeetnow.chat_service.constant.ApiStatusCode;
 import com.wemeetnow.chat_service.domain.Chat;
+import com.wemeetnow.chat_service.domain.enums.ChatType;
 import com.wemeetnow.chat_service.dto.ChatParticipantPublicProfileDto;
 import com.wemeetnow.chat_service.dto.CommonApiResponse;
 import com.wemeetnow.chat_service.dto.AuthUserResponse;
@@ -24,6 +25,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
+import static org.mockito.ArgumentMatchers.any;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.header;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.method;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
@@ -35,6 +38,8 @@ class ChatServiceTest {
     private ChatService chatService;
     private CommonService commonService;
     private AuthServiceClient authServiceClient;
+    private ChatRepository chatRepository;
+    private ChatNotificationService notificationService;
 
     @BeforeEach
     void setUp() {
@@ -43,14 +48,35 @@ class ChatServiceTest {
         commonService = new CommonService(restClientBuilder);
         ReflectionTestUtils.setField(commonService, "authServiceUrl", "http://auth-service");
         authServiceClient = mock(AuthServiceClient.class);
+        chatRepository = mock(ChatRepository.class);
+        notificationService = mock(ChatNotificationService.class);
         chatService = new ChatService(
-                mock(ChatRepository.class),
+                chatRepository,
                 mock(ChatRoomRepository.class),
                 restClientBuilder,
                 commonService,
-                authServiceClient
+                authServiceClient,
+                notificationService
         );
         ReflectionTestUtils.setField(chatService, "authServiceUrl", "http://auth-service");
+    }
+
+    @Test
+    void createsNotificationsOnlyForChatMessages() throws Exception {
+        when(chatRepository.save(any(Chat.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        chatService.saveMessage(13L, 42L, "hello", ChatType.CHAT, "sender");
+        verify(notificationService).createForMessage(13L, 42L, "sender", "hello");
+
+        chatService.saveMessage(13L, 42L, "joined", ChatType.ENTER, "sender");
+        verify(notificationService, never()).createForMessage(13L, 42L, "sender", "joined");
+    }
+
+    @Test
+    void rejectsBlankChatBeforeSavingOrCreatingNotifications() {
+        assertThatThrownBy(() -> chatService.saveMessage(13L, 42L, " ", ChatType.CHAT, "sender"))
+                .isInstanceOf(IllegalArgumentException.class);
+        verify(chatRepository, never()).save(any(Chat.class));
+        verify(notificationService, never()).createForMessage(any(), any(), any(), any());
     }
 
     @Test

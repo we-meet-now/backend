@@ -33,6 +33,7 @@ public class SecurityConfig {
                 .httpBasic(basic -> basic.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/api/chat/v1/notifications/**").authenticated()
                         .requestMatchers(HttpMethod.GET,
                                 "/api/chat/v1/chats/all",
                                 "/api/chat/v1/chat-rooms",

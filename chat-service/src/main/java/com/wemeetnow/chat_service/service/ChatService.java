@@ -42,6 +42,7 @@ public class ChatService {
     private final RestClient.Builder restClientBuilder;
     private final CommonService commonService;
     private final AuthServiceClient authServiceClient;
+    private final ChatNotificationService chatNotificationService;
     @Value("${auth-service.url}")
     private String authServiceUrl;
 
@@ -61,23 +62,21 @@ public class ChatService {
     @Transactional
     public ChatResponseDto saveMessage(
             Long roomId, Long userId, String message, ChatType chatType, String username) throws Exception {
-        Chat savedChat = null;
-        try {
-            Chat chat = Chat.builder()
-                    .chatRoomId(roomId)
-                    .userId(userId)
-                    .message(message)
-                    .chatType(chatType)
-                    .notReadCount(0)
-                    .build();
-            savedChat = chatRepository.save(chat); // 여기서 inpDate 등이 자동 생성됨
-            return ChatResponseDto.fromEntity(savedChat, username);
-        } catch (Exception e) {
-            log.error("raised error: {}", e.getMessage());
-            throw new Exception();
+        if (chatType == ChatType.CHAT) {
+            if (message == null || message.isBlank() || message.length() > 1024) {
+                throw new IllegalArgumentException("채팅 메시지를 확인해 주세요.");
+            }
+            chatNotificationService.createForMessage(roomId, userId, username, message);
         }
-        // 엔티티가 아닌 DTO를 반환
-
+        Chat chat = Chat.builder()
+                .chatRoomId(roomId)
+                .userId(userId)
+                .message(message)
+                .chatType(chatType)
+                .notReadCount(0)
+                .build();
+        Chat savedChat = chatRepository.save(chat);
+        return ChatResponseDto.fromEntity(savedChat, username);
     }
 
     public List<Chat> getChatList(Long roomId, Long userId) {

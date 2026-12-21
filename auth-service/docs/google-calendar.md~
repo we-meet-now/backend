@@ -1,0 +1,158 @@
+# Google 캘린더 연결
+
+Google Cloud에서 Calendar API를 활성화하고 OAuth 동의 화면과 웹 애플리케이션 OAuth 클라이언트를 설정한다. 프런트의 `https://도메인/calendar`를 승인된 리디렉션 URI로 등록한다. 테스트 모드에서는 연결할 Google 계정을 테스트 사용자로 추가한다. 운영 공개 시 Google의 민감 범위 심사가 필요할 수 있다.
+
+auth-service 환경 변수:
+
+- `GOOGLE_CALENDAR_CLIENT_ID`: OAuth 클라이언트 ID
+- `GOOGLE_CALENDAR_CLIENT_SECRET`: OAuth 클라이언트 보안 비밀번호
+- `GOOGLE_CALENDAR_REDIRECT_URI`: Google에 등록한 프런트 `/calendar`의 정확한 URL
+- `GOOGLE_CALENDAR_ENCRYPTION_KEY`: Base64로 인코딩한 무작위 32바이트 키. 배포 간 동일하게 유지하고 안전한 비밀 저장소에 보관한다. 키가 바뀌면 기존 연결을 복호화할 수 없다.
+
+이 값은 프로세스 환경 변수나 실행 작업 디렉터리의 `.env.local`(local 프로필 기준)에 설정하고 auth-service를 재시작한다. IDE에서 실행할 때 작업 디렉터리는 프로젝트 루트일 수 있으므로 실제 실행 설정을 확인한다. `.env` 파일과 비밀 값은 Git에 추가하지 않는다.
+
+운영 DB에 `google_calendar_postgresql.sql`을 적용한다. 로컬·개발 환경의 Hibernate `ddl-auto=update`도 테이블을 생성하지만, 운영에서는 명시적으로 SQL을 적용한다.
+
+회원이 화면에서 서비스 로그인 계정과 별도로 Google 계정을 선택하고 읽기 권한을 허용해야 한다. 선택한 계정의 캘린더 목록과 월별 일정을 Google에서 조회하며, 일정은 DB에 저장하지 않는다. 연결 해제는 앱의 토큰을 삭제한다. Google 계정의 권한 자체는 Google 계정 보안 설정에서 취소할 수 있다.
+
+## API 요청·응답 예시
+
+모든 요청에 회원 Access Token을 `Authorization: Bearer <회원_ACCESS_TOKEN>` 헤더로 전달한다. 아래 값은 예시이며, `code`와 `state`는 실제 Google 동의 과정에서 받은 값을 사용한다. Swagger UI에서도 각 API의 예시를 확인할 수 있다.
+
+### 1. 연결 상태 조회
+
+```http
+GET /api/auth/v1/google-calendar/status
+Authorization: Bearer <회원_ACCESS_TOKEN>
+```
+
+응답: HTTP 200
+
+```json
+{
+  "statusCode": "2000",
+  "data": {
+    "connected": false,
+    "email": null
+  },
+  "message": "요청을 처리했습니다."
+}
+```
+
+연결된 경우 `data`는 `{"connected": true, "email": "user@example.com"}`이다. 이 상태는 저장된 연결 정보의 존재 여부이며, Google 권한이 여전히 유효한지는 일정 조회 시 확인된다.
+
+### 2. Google 동의 URL 생성
+
+```http
+POST /api/auth/v1/google-calendar/authorize
+Authorization: Bearer <회원_ACCESS_TOKEN>
+```
+
+응답: HTTP 200
+
+```json
+{
+  "statusCode": "2000",
+  "data": {
+    "url": "https://accounts.google.com/o/oauth2/v2/auth?client_id=example-client-id&redirect_uri=https%3A%2F%2Fexample.com%2Fcalendar&response_type=code&access_type=offline&prompt=select_account%20consent&state=example-state&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email"
+  },
+  "message": "요청을 처리했습니다."
+}
+```
+
+실제 응답의 `data.url`로 브라우저를 이동한다. 사용자가 동의하면 Google이 등록된 프런트 리디렉션 URI에 `code`와 `state`를 쿼리 파라미터로 전달한다. `state`는 발급받은 회원에게만 유효하며 10분 이내에 한 번만 사용할 수 있다.
+
+### 3. Google 연결 완료
+
+```http
+POST /api/auth/v1/google-calendar/connect
+Authorization: Bearer <회원_ACCESS_TOKEN>
+Content-Type: application/json
+
+{
+  "code": "google-authorization-code",
+  "state": "example-state"
+}
+```
+
+응답: HTTP 200
+
+```json
+{
+  "statusCode": "2000",
+  "data": {
+    "connected": true,
+    "email": "user@example.com"
+  },
+  "message": "요청을 처리했습니다."
+}
+```
+
+### 4. 월별 일정 조회
+
+`year`는 1900~2100, `month`는 1~12이며, `timezone`은 `Asia/Seoul` 같은 IANA 시간대이다. 요청한 시간대 기준 해당 월에 걸쳐 있는 일정을 반환한다.
+
+```http
+GET /api/auth/v1/google-calendar/events?year=2026&month=3&timezone=Asia%2FSeoul
+Authorization: Bearer <회원_ACCESS_TOKEN>
+```
+
+응답: HTTP 200
+
+```json
+{
+  "statusCode": "2000",
+  "data": {
+    "events": [
+      {
+        "id": "event-1",
+        "calendar": "내 캘린더",
+        "title": "회의",
+        "start": "2026-03-10T10:00:00+09:00",
+        "end": "2026-03-10T11:00:00+09:00",
+        "allDay": false
+      },
+      {
+        "id": "event-2",
+        "calendar": "내 캘린더",
+        "title": "휴가",
+        "start": "2026-03-12",
+        "end": "2026-03-14",
+        "allDay": true
+      }
+    ]
+  },
+  "message": "요청을 처리했습니다."
+}
+```
+
+종일 일정의 `end`는 제외되는 날짜이므로 위 휴가는 3월 12~13일이다. 일정이 없으면 `events`는 빈 배열이다.
+
+연결 정보가 없거나 Google 권한이 만료된 경우: HTTP 409
+
+```json
+{
+  "statusCode": "4090",
+  "data": null,
+  "message": "Google 캘린더를 다시 연결해 주세요."
+}
+```
+
+### 5. 연결 해제
+
+```http
+DELETE /api/auth/v1/google-calendar/connection
+Authorization: Bearer <회원_ACCESS_TOKEN>
+```
+
+응답: HTTP 200
+
+```json
+{
+  "statusCode": "2000",
+  "data": null,
+  "message": "요청을 처리했습니다."
+}
+```
+
+공통적으로 유효하지 않은 연월·시간대 또는 만료된 `state`는 HTTP 400, 회원 인증 실패는 HTTP 401, Google 연동 오류는 HTTP 502로 처리한다.

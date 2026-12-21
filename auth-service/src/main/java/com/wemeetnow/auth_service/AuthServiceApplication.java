@@ -11,6 +11,8 @@ import org.springframework.data.domain.AuditorAware;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import io.github.cdimascio.dotenv.Dotenv;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.TimeZone;
 // import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 
@@ -40,6 +42,7 @@ public class AuthServiceApplication {
 		}
 		// 2. 해당 프로파일의 .env 파일 로드 (.env.local, .env.dev, .env.prod)
 		Dotenv dotenv = Dotenv.configure()
+				.directory(resolveEnvDirectory(Path.of("").toAbsolutePath(), activeProfile).toString())
 				.filename(".env." + activeProfile)
 				.ignoreIfMissing() // 배포 서버에서 .env 파일 대신 OS 환경변수를 쓸 경우 대비
 				.load();
@@ -52,4 +55,13 @@ public class AuthServiceApplication {
 		SpringApplication.run(AuthServiceApplication.class, args);
 	}
 
+	static Path resolveEnvDirectory(Path workingDirectory, String profile) {
+		String filename = ".env." + profile;
+		Path serviceDirectory = workingDirectory.resolve("auth-service");
+		if (!Files.isRegularFile(workingDirectory.resolve(filename))
+				&& Files.isRegularFile(serviceDirectory.resolve(filename))) {
+			return serviceDirectory;
+		}
+		return workingDirectory;
+	}
 }

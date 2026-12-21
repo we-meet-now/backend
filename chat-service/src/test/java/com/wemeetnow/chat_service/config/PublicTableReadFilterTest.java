@@ -29,6 +29,10 @@ class PublicTableReadFilterTest {
     }
 
     private static class ExposedJwtFilter extends JwtFilter {
+        private ExposedJwtFilter() {
+            super(org.mockito.Mockito.mock(com.wemeetnow.chat_service.service.CommonService.class));
+        }
+
         boolean skips(HttpServletRequest request) {
             return shouldNotFilter(request);
         }

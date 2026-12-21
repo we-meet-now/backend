@@ -1,6 +1,7 @@
 package com.wemeetnow.auth_service.config;
 
 import com.wemeetnow.auth_service.config.jwt.JwtFilter;
+import com.wemeetnow.auth_service.config.jwt.JwtUtil;
 import com.wemeetnow.auth_service.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
@@ -26,6 +27,7 @@ import org.springframework.web.filter.CorsFilter;
 @RequiredArgsConstructor
 public class SecurityConfig {
     private final UserService userService;
+    private final JwtUtil jwtUtil;
 
     @Value("${front.url}")
     private String frontUrl;
@@ -39,7 +41,7 @@ public class SecurityConfig {
                                  .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/users/join")).permitAll()
                                  .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/users/login")).permitAll()
                                  .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.POST, "/api/auth/v1/users/check-email-duplicate")).permitAll()
-                                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/users/logout")).permitAll()
+                                 .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.POST, "/api/auth/v1/users/logout")).authenticated()
                                  .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/users/reissue")).permitAll()
                                  .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/users/get-id")).permitAll()
                                  .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/api/auth/v1/users/all")).permitAll()
@@ -75,7 +77,7 @@ public class SecurityConfig {
                                 HeadersConfigurer.FrameOptionsConfig::disable
                         )
                 )
-                .addFilterBefore(new JwtFilter(userService), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtFilter(userService, jwtUtil), UsernamePasswordAuthenticationFilter.class);
         return httpSecurity.build();
     }
     @Bean

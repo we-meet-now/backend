@@ -24,6 +24,7 @@ import java.util.Map;
 @Component
 @RequiredArgsConstructor
 public class ChatStompAuthChannelInterceptor implements ChannelInterceptor {
+    private static final String MEMBER_TOKEN_ATTRIBUTE = "memberAccessToken";
 
     private final ChatRoomService chatRoomService;
     private final ChatService chatService;
@@ -42,6 +43,14 @@ public class ChatStompAuthChannelInterceptor implements ChannelInterceptor {
             if (accessor.getCommand() == StompCommand.CONNECT) {
                 return authenticateBrowserGuest(message, accessor);
             }
+            if (accessor.getUser() instanceof ChatUserPrincipal principal && !principal.guest()) {
+                Map<String, Object> attributes = accessor.getSessionAttributes();
+                Object saved = attributes == null ? null : attributes.get(MEMBER_TOKEN_ATTRIBUTE);
+                if (!(saved instanceof String memberToken)
+                        || !principal.userId().equals(commonService.fetchUserFromAuthService(memberToken).getUserId())) {
+                    throw new MessageDeliveryException(message, "회원 세션이 유효하지 않습니다.");
+                }
+            }
             return message;
         }
         if (!authorizationHeader.startsWith("Bearer ")) {
@@ -53,7 +62,12 @@ public class ChatStompAuthChannelInterceptor implements ChannelInterceptor {
             throw new MessageDeliveryException(message, "Authorization 토큰이 비어 있습니다.");
         }
 
-        accessor.setUser(resolveUserPrincipal(message, token));
+        Principal principal = resolveUserPrincipal(message, token);
+        accessor.setUser(principal);
+        if (principal instanceof ChatUserPrincipal chatUser && !chatUser.guest()
+                && accessor.getSessionAttributes() != null) {
+            accessor.getSessionAttributes().put(MEMBER_TOKEN_ATTRIBUTE, token);
+        }
         return message;
     }
 

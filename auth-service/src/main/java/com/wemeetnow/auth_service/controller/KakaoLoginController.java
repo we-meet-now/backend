@@ -18,6 +18,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import java.util.UUID;
 
 @Tag(name = "카카오 로그인 API", description = "카카오 OAuth2 로그인 관련 API")
 @Slf4j
@@ -72,8 +73,9 @@ public class KakaoLoginController {
             log.info("카카오 로그인 완료 email: {}", findUser.getEmail());
         }
 
-        String accessToken = jwtUtil.generateAccessToken(findUser.getId(), findUser.getEmail(), findUser.getRole());
-        String refreshToken = jwtUtil.generateRefreshToken(findUser.getId(), findUser.getEmail(), findUser.getRole());
+        String sessionId = UUID.randomUUID().toString();
+        String accessToken = jwtUtil.generateAccessToken(findUser.getId(), findUser.getEmail(), findUser.getRole(), sessionId);
+        String refreshToken = jwtUtil.generateRefreshToken(findUser.getId(), findUser.getEmail(), findUser.getRole(), sessionId);
 
         String nickname = userInfo.getProperties() != null
                 ? userInfo.getProperties().getOrDefault("nickname", "")

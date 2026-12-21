@@ -33,7 +33,7 @@ class PublicTableReadFilterTest {
 
     private static class ExposedJwtFilter extends JwtFilter {
         private ExposedJwtFilter() {
-            super(mock(UserService.class));
+            super(mock(UserService.class), mock(com.wemeetnow.auth_service.config.jwt.JwtUtil.class));
         }
 
         boolean skips(HttpServletRequest request) {

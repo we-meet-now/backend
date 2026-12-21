@@ -124,7 +124,7 @@ class GuestTokenClassificationTest {
     @Test
     void createsShortLivedGuestAccessToken() {
         Instant beforeIssue = Instant.now();
-        JwtUtil tokenUtil = new JwtUtil(mock(UserRepository.class));
+        JwtUtil tokenUtil = new JwtUtil(mock(UserRepository.class), mock(com.wemeetnow.auth_service.service.MemberTokenRevocationService.class));
 
         String token = tokenUtil.generateGuestAccessToken("guest-uuid");
         Instant expiration = JwtUtil.extractAllClaims(token).getExpiration().toInstant();

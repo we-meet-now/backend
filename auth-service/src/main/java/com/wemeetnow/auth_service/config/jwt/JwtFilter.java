@@ -25,6 +25,7 @@ import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 @Slf4j
 public class JwtFilter extends OncePerRequestFilter {
     private final UserService userService;
+    private final JwtUtil jwtUtil;
 
     // SecurityConfig의 permitAll 경로 중, 게스트(비로그인) 토큰으로 호출되는 엔드포인트는
     // JwtFilter에서 사용자 조회(getUserByEmail)를 시도하지 않도록 필터 자체를 건너뛴다.
@@ -60,8 +61,10 @@ public class JwtFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
-        // token 유효한지 check
-        if(JwtUtil.isExpired(token)){
+        boolean logoutRequest = "POST".equals(request.getMethod())
+                && "/api/auth/v1/users/logout".equals(request.getRequestURI());
+        // 로그아웃은 만료된 AccessToken도 같은 세션의 유효한 RefreshToken과 함께 검증한다.
+        if(!logoutRequest && JwtUtil.isExpired(token)){
             log.info("token이 유효하지 않습니다");
             filterChain.doFilter(request, response);
             return;
@@ -73,6 +76,14 @@ public class JwtFilter extends OncePerRequestFilter {
         if (email == null || email.isBlank() || "emptyString".equals(email)) {
             log.info("게스트 토큰으로 판단되어 인증 없이 통과시킵니다.");
             filterChain.doFilter(request, response);
+            return;
+        }
+
+        if (!(logoutRequest ? jwtUtil.isValidMemberAccessTokenForLogout(token)
+                : jwtUtil.isValidMemberAccessToken(token))) {
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            response.setContentType("application/json;charset=UTF-8");
+            response.getWriter().write("{\"statusCode\":\"4010\",\"data\":null,\"message\":\"유효하지 않은 회원 토큰입니다.\"}");
             return;
         }
 

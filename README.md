@@ -1,5 +1,17 @@
 # backend
 
+## 회원 로그아웃
+
+- `POST /api/auth/v1/users/logout`에 회원 AccessToken과 같은 로그인에서 발급한
+  RefreshToken을 보내면 두 토큰의 해시가 `revoked_member_token`에 저장됩니다.
+  원문 토큰은 저장하지 않으며, 다른 로그인 세션은 유지됩니다. 만료된 폐기 기록은
+  이후 로그아웃 시 정리됩니다.
+- 배포 전 `auth-service/docs/member_logout_postgresql.sql`을 적용하고 auth-service와
+  chat-service를 함께 배포해야 합니다. 채팅 서비스는 회원 인증 시 auth-service에
+  토큰 상태를 확인하므로 auth-service에 연결하지 못하면 인증 요청이 실패합니다.
+- 이미 연결된 WebSocket 구독은 서버가 즉시 끊지 않지만, 로그아웃 이후 재연결과
+  메시지 전송은 폐기된 토큰으로 인증할 수 없습니다.
+
 ## 채팅 웹 푸시
 
 - `chat-service` 실행 환경에 `CHAT_PUSH_PUBLIC_KEY`, `CHAT_PUSH_PRIVATE_KEY`,

@@ -1,6 +1,7 @@
 package com.wemeetnow.chat_service.config;
 
 import com.wemeetnow.chat_service.dto.AuthGuestResponse;
+import com.wemeetnow.chat_service.dto.AuthUserDto;
 import com.wemeetnow.chat_service.dto.AuthUserResponse;
 import com.wemeetnow.chat_service.dto.GuestBrowserSessionDto;
 import com.wemeetnow.chat_service.dto.GuestYnDto;
@@ -17,8 +18,10 @@ import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
 import org.springframework.messaging.support.MessageBuilder;
 
 import java.util.Map;
+import java.util.HashMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -119,6 +122,24 @@ class ChatStompAuthChannelInterceptorTest {
         assertThat(principal.guest()).isTrue();
         assertThat(principal.browserSession()).isTrue();
         assertThat(principal.guestToken()).isNull();
+    }
+
+    @Test
+    void revalidatesMemberTokenOnSendWithoutAuthorizationHeader() {
+        ChatUserPrincipal principal = new ChatUserPrincipal(17L, null, false, "member");
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+        accessor.setSessionAttributes(new HashMap<>(Map.of("memberAccessToken", "access-token")));
+        accessor.setUser(principal);
+        accessor.setLeaveMutable(true);
+        Message<byte[]> message = MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+        AuthUserDto user = new AuthUserDto();
+        user.setUserId(17L);
+        when(commonService.fetchUserFromAuthService("access-token")).thenReturn(user)
+                .thenThrow(new IllegalStateException("revoked"));
+
+        assertThat(interceptor.preSend(message, mock(MessageChannel.class))).isSameAs(message);
+        assertThatThrownBy(() -> interceptor.preSend(message, mock(MessageChannel.class)))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     private Message<?> interceptConnect(String authorizationHeader) {

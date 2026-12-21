@@ -1,5 +1,6 @@
 package com.wemeetnow.chat_service.config.jwt;
 
+import com.wemeetnow.chat_service.service.CommonService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -11,6 +12,8 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
 
 import java.io.IOException;
 import java.util.List;
@@ -22,6 +25,7 @@ import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 @RequiredArgsConstructor
 @Slf4j
 public class JwtFilter extends OncePerRequestFilter {
+    private final CommonService commonService;
 
     private static final List<RequestMatcher> NO_LOGIN_MATCHERS = List.of(
             new AntPathRequestMatcher("/api/chat/v1/chats/all", "GET"),
@@ -53,13 +57,29 @@ public class JwtFilter extends OncePerRequestFilter {
             return;
         }
 
-        if (JwtUtil.isExpired(token)) {
+        if (!JwtUtil.validateToken(token)) {
             log.info("토큰이 유효하지 않습니다");
             filterChain.doFilter(request, response);
             return;
         }
 
         Long userId = JwtUtil.getId(token);
+        if (JwtUtil.extractAllClaims(token).get("uuId") == null) {
+            try {
+                userId = commonService.fetchUserFromAuthService(authorizationHeader).getUserId();
+            } catch (HttpClientErrorException e) {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"statusCode\":\"4010\",\"data\":null,\"message\":\"유효하지 않은 회원 토큰입니다.\"}");
+                return;
+            } catch (RestClientException e) {
+                log.warn("인증 서비스에 연결하지 못했습니다.", e);
+                response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"statusCode\":\"5030\",\"data\":null,\"message\":\"인증 서비스를 사용할 수 없습니다.\"}");
+                return;
+            }
+        }
         log.info("Access user's userId = {}", userId);
 
         UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(

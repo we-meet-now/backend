@@ -1,6 +1,7 @@
 package com.wemeetnow.chat_service.config;
 
 import com.wemeetnow.chat_service.config.jwt.JwtFilter;
+import com.wemeetnow.chat_service.service.CommonService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -20,6 +21,7 @@ import org.springframework.web.filter.CorsFilter;
 @EnableWebSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
+    private final CommonService commonService;
 
     @Value("${front.url}")
     private String frontUrl;
@@ -54,7 +56,7 @@ public class SecurityConfig {
                         // 그 외 모든 요청은 인증 필요
                         .anyRequest().authenticated()
                 )
-                .addFilterBefore(new JwtFilter(), UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(new JwtFilter(commonService), UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }

@@ -5,6 +5,7 @@ import com.wemeetnow.auth_service.domain.enums.ErrorCode;
 import com.wemeetnow.auth_service.domain.enums.Role;
 import com.wemeetnow.auth_service.exception.CustomException;
 import com.wemeetnow.auth_service.repository.UserRepository;
+import com.wemeetnow.auth_service.service.MemberTokenRevocationService;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.http.HttpServletRequest;
@@ -17,6 +18,7 @@ import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 import java.security.Key;
 import java.util.Date;
+import java.util.UUID;
 
 import static com.wemeetnow.auth_service.config.jwt.JwtExpirationEnums.ACCESS_TOKEN_EXPIRATION_TIME;
 import static com.wemeetnow.auth_service.config.jwt.JwtExpirationEnums.GUEST_ACCESS_TOKEN_EXPIRATION_TIME;
@@ -27,6 +29,7 @@ import static com.wemeetnow.auth_service.config.jwt.JwtExpirationEnums.REFRESH_T
 @RequiredArgsConstructor
 public class JwtUtil {
     private final UserRepository userRepository;
+    private final MemberTokenRevocationService memberTokenRevocationService;
     private static String SECRET_KEY;
 
     @Value("${jwt.secret}")
@@ -80,17 +83,10 @@ public class JwtUtil {
      * 토큰이 없거나 유효하지 않거나 사용자 레코드가 없으면 UNAUTHORIZED 예외를 발생시킵니다.
      */
     public User getAuthenticatedUser(HttpServletRequest request) {
-        if (request == null) {
-            throw new CustomException(ErrorCode.UNAUTHORIZED);
-        }
-
-        String authorizationHeader = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
-            throw new CustomException(ErrorCode.UNAUTHORIZED);
-        }
-
-        String token = authorizationHeader.substring("Bearer ".length()).trim();
-        if (token.isEmpty() || isExpired(token)) {
+        String token = getMemberAccessToken(request);
+        boolean logoutRequest = "POST".equals(request.getMethod())
+                && "/api/auth/v1/users/logout".equals(request.getRequestURI());
+        if (!(logoutRequest ? isValidMemberAccessTokenForLogout(token) : isValidMemberAccessToken(token))) {
             throw new CustomException(ErrorCode.UNAUTHORIZED);
         }
 
@@ -106,6 +102,15 @@ public class JwtUtil {
 
         return userRepository.findById(userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.UNAUTHORIZED));
+    }
+
+    public String getMemberAccessToken(HttpServletRequest request) {
+        if (request == null) throw new CustomException(ErrorCode.UNAUTHORIZED);
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header == null || !header.startsWith("Bearer ")) throw new CustomException(ErrorCode.UNAUTHORIZED);
+        String token = header.substring("Bearer ".length()).trim();
+        if (token.isEmpty()) throw new CustomException(ErrorCode.UNAUTHORIZED);
+        return token;
     }
 
     public String getParticipantKey(HttpServletRequest request) {
@@ -170,6 +175,7 @@ public class JwtUtil {
                 // 이 경우도 만료(유효하지 않음)로 간주한다.
                 return true;
             }
+
             Date expiration = claims.getExpiration();
             return expiration == null || expiration.before(new Date());
         } catch (MalformedJwtException malError) {
@@ -181,9 +187,22 @@ public class JwtUtil {
         }
     }
 
-    public String generateAccessToken(Long userId, String email, Role role) {
+    public boolean isValidMemberAccessToken(String token) {
+        return isValidMemberAccessTokenForLogout(token)
+                && !isExpired(token)
+                && !memberTokenRevocationService.isRevoked(token);
+    }
+
+    public boolean isValidMemberAccessTokenForLogout(String token) {
+        Claims claims = extractAllClaims(token);
+        if (claims == null || claims.getExpiration() == null || hasUUID(token)) return false;
+        String type = claims.get("tokenType", String.class);
+        return type == null || "access".equals(type);
+    }
+
+    public String generateAccessToken(Long userId, String email, Role role, String sessionId) {
         try {
-            return doGenerateToken(userId, email, role, ACCESS_TOKEN_EXPIRATION_TIME.getValue());
+            return doGenerateToken(userId, email, role, ACCESS_TOKEN_EXPIRATION_TIME.getValue(), sessionId, "access");
         } catch (Exception e) {
             log.error("raised error: {}",e.getMessage());
             return "emptyString";
@@ -191,9 +210,9 @@ public class JwtUtil {
 
     }
 
-    public String generateRefreshToken(Long userId, String email, Role role) {
+    public String generateRefreshToken(Long userId, String email, Role role, String sessionId) {
         try {
-            return doGenerateToken(userId, email, role, REFRESH_TOKEN_EXPIRATION_TIME.getValue());
+            return doGenerateToken(userId, email, role, REFRESH_TOKEN_EXPIRATION_TIME.getValue(), sessionId, "refresh");
         }
          catch (Exception e) {
             log.error("raised error: {}",e.getMessage());
@@ -201,14 +220,17 @@ public class JwtUtil {
         }
     }
 
-    private String doGenerateToken(Long userId, String email, Role role, long expireTime) {
+    private String doGenerateToken(Long userId, String email, Role role, long expireTime, String sessionId, String tokenType) {
         try {
             Claims claims = Jwts.claims();
             claims.put("userId", userId);
             claims.put("email", email);
             claims.put("role", role);
+            claims.put("sid", sessionId);
+            claims.put("tokenType", tokenType);
             return Jwts.builder()
                     .setClaims(claims)
+                    .setId(UUID.randomUUID().toString())
                     .setIssuedAt(new Date(System.currentTimeMillis()))
                     .setExpiration(new Date(System.currentTimeMillis() + expireTime))
                     .signWith(getSigningKey(SECRET_KEY), SignatureAlgorithm.HS256)

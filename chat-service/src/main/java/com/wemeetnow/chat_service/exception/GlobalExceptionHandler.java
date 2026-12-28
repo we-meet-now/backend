@@ -113,11 +113,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<CommonApiResponse<Void>> handleException(Exception ex) {
-        log.error("Unhandled exception: ", ex);
+        log.error("Unhandled exception type: {}", ex.getClass().getName());
         CommonApiResponse<Void> response = CommonApiResponse.<Void>builder()
                 .statusCode(ApiStatusCode.INTERNAL_SERVER_ERROR.getCode())
                 .data(null)
-                .message(ex.getMessage() != null ? ex.getMessage() : "서버 오류가 발생했습니다.")
+                .message("서버 오류가 발생했습니다.")
                 .build();
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
     }

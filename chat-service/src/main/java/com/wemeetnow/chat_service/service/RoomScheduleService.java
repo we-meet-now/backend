@@ -20,6 +20,7 @@ public class RoomScheduleService {
 
     private final ScheduleRepository scheduleRepository;
     private final ChatRoomService chatRoomService;
+    private final ScheduleNotificationService scheduleNotifications;
 
     public List<RoomScheduleResponseDto> getSchedules(Long roomId, Long userId) {
         checkRoomMembership(roomId, userId);
@@ -38,6 +39,9 @@ public class RoomScheduleService {
             Long roomId, Long userId, RoomScheduleRequestDto request) {
         checkRoomMembership(roomId, userId);
         validateRequest(request);
+        if (Boolean.TRUE.equals(request.getConfirmed()) && request.getScheduledAt() == null) {
+            throw new InvalidScheduleRequestException("확정 일정의 날짜와 시간이 필요합니다.");
+        }
 
         Schedule schedule = Schedule.builder()
                 .roomId(roomId)
@@ -48,8 +52,12 @@ public class RoomScheduleService {
                 .meetingType(request.getMeetingType())
                 .userId(userId)
                 .useYn("Y")
+                .scheduledAt(request.getScheduledAt())
+                .confirmed(Boolean.TRUE.equals(request.getConfirmed()))
                 .build();
-        return RoomScheduleResponseDto.fromEntity(scheduleRepository.save(schedule));
+        Schedule saved = scheduleRepository.save(schedule);
+        scheduleNotifications.scheduleChanged(saved, userId, "create");
+        return RoomScheduleResponseDto.fromEntity(saved);
     }
 
     @Transactional
@@ -64,7 +72,18 @@ public class RoomScheduleService {
         schedule.setPlanAmpm(request.getPlanAmpm());
         schedule.setStoreId(request.getStoreId());
         schedule.setMeetingType(request.getMeetingType());
-        return RoomScheduleResponseDto.fromEntity(scheduleRepository.save(schedule));
+        if (request.getScheduledAt() != null) {
+            schedule.setScheduledAt(request.getScheduledAt());
+        }
+        if (request.getConfirmed() != null) {
+            schedule.setConfirmed(request.getConfirmed());
+        }
+        if (schedule.isConfirmed() && schedule.getScheduledAt() == null) {
+            throw new InvalidScheduleRequestException("확정 일정의 날짜와 시간이 필요합니다.");
+        }
+        Schedule saved = scheduleRepository.save(schedule);
+        scheduleNotifications.scheduleChanged(saved, userId, "update");
+        return RoomScheduleResponseDto.fromEntity(saved);
     }
 
     @Transactional
@@ -73,6 +92,7 @@ public class RoomScheduleService {
         Schedule schedule = findActiveSchedule(roomId, scheduleId);
         schedule.setUseYn("N");
         scheduleRepository.save(schedule);
+        scheduleNotifications.scheduleChanged(schedule, userId, "delete");
     }
 
     private Schedule findActiveSchedule(Long roomId, Long scheduleId) {

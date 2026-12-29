@@ -117,12 +117,22 @@ public class ChatPushService {
     @Async("chatPushExecutor")
     @TransactionalEventListener
     public void send(ChatNotificationService.ChatPushEvent event) {
+        sendTo(event.recipients(), "새 채팅이 도착했어요");
+    }
+
+    @Async("chatPushExecutor")
+    @TransactionalEventListener
+    public void sendHome(ScheduleNotificationService.HomePushEvent event) {
+        sendTo(event.recipients(), "새 알림이 도착했어요");
+    }
+
+    private void sendTo(java.util.List<Long> recipients, String title) {
         if (pushService == null) return;
-        for (ChatPushSubscription subscription : subscriptions.findByUserIdIn(event.recipients())) {
+        for (ChatPushSubscription subscription : subscriptions.findByUserIdIn(recipients)) {
             try {
                 var notification = new Notification(subscription.getEndpoint(), subscription.getP256dh(),
                         subscription.getAuth(),
-                        "{\"title\":\"새 채팅이 도착했어요\"}".getBytes(StandardCharsets.UTF_8), 86400);
+                        ("{\"title\":\"" + title + "\"}").getBytes(StandardCharsets.UTF_8), 86400);
                 var prepared = pushService.prepare(notification);
                 var request = HttpRequest.newBuilder(URI.create(prepared.getUrl()))
                         .timeout(Duration.ofSeconds(10))

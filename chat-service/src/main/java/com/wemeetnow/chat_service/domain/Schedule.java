@@ -41,4 +41,11 @@ public class Schedule extends BaseTime {
 
     @Column(name = "use_yn", length = 2)
     private String useYn;
+
+    @Column(name = "scheduled_at")
+    private LocalDateTime scheduledAt;
+
+    @Builder.Default
+    @Column(name = "confirmed", nullable = false)
+    private boolean confirmed = false;
 }

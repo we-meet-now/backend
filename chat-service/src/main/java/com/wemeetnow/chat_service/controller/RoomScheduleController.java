@@ -94,7 +94,8 @@ public class RoomScheduleController {
     @Operation(
             summary = "채팅방 일정 생성",
             description = "Authorization 헤더의 JWT로 인증하고 roomId를 경로에서 받습니다. " +
-                    "요청 본문은 planYmd, planHm, planAmpm, storeId, meetingType이며 userId는 토큰에서 가져오고 useYn은 Y로 생성합니다."
+                    "요청 본문은 planYmd, planHm, planAmpm, storeId, meetingType, scheduledAt, confirmed이며 " +
+                    "확정 시 scheduledAt은 한국 시간의 날짜와 시각이 필요합니다. userId는 토큰에서 가져옵니다."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "201", description = "채팅방 일정 생성 성공",
@@ -124,7 +125,8 @@ public class RoomScheduleController {
     @Operation(
             summary = "채팅방 일정 수정",
             description = "Authorization 헤더의 JWT로 인증하고 planYmd, planHm, planAmpm, storeId, meetingType을 수정합니다. " +
-                    "활성 참여자만 가능하며 작성자와 채팅방 ID는 변경할 수 없습니다."
+                    "scheduledAt과 confirmed를 전달해 확정 일정을 설정할 수 있으며 활성 참여자만 가능합니다. " +
+                    "작성자와 채팅방 ID는 변경할 수 없습니다."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "채팅방 일정 수정 성공",

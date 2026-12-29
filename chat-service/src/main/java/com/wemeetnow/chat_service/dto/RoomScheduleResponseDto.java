@@ -18,6 +18,8 @@ public class RoomScheduleResponseDto {
     private String meetingType;
     private Long userId;
     private String useYn;
+    private LocalDateTime scheduledAt;
+    private boolean confirmed;
     private LocalDateTime inpDate;
     private LocalDateTime mdfyDate;
     private String inpUserId;
@@ -34,6 +36,8 @@ public class RoomScheduleResponseDto {
                 .meetingType(schedule.getMeetingType())
                 .userId(schedule.getUserId())
                 .useYn(schedule.getUseYn())
+                .scheduledAt(schedule.getScheduledAt())
+                .confirmed(schedule.isConfirmed())
                 .inpDate(schedule.getInpDate())
                 .mdfyDate(schedule.getMdfyDate())
                 .inpUserId(schedule.getInpUserId())

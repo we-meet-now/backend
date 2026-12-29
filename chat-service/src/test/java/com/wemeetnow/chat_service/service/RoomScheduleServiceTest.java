@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.Optional;
+import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -33,6 +34,9 @@ class RoomScheduleServiceTest {
 
     @Mock
     private ChatRoomService chatRoomService;
+
+    @Mock
+    private ScheduleNotificationService scheduleNotifications;
 
     @InjectMocks
     private RoomScheduleService roomScheduleService;
@@ -139,6 +143,26 @@ class RoomScheduleServiceTest {
         assertThatThrownBy(() -> roomScheduleService.createSchedule(ROOM_ID, USER_ID, invalid))
                 .isInstanceOf(InvalidScheduleRequestException.class);
         verifyNoInteractions(scheduleRepository);
+    }
+
+    @Test
+    void confirmedScheduleRequiresDateAndTime() {
+        RoomScheduleRequestDto request = request();
+        request.setConfirmed(true);
+        assertThatThrownBy(() -> roomScheduleService.createSchedule(ROOM_ID, USER_ID, request))
+                .isInstanceOf(InvalidScheduleRequestException.class);
+        verifyNoInteractions(scheduleRepository);
+    }
+
+    @Test
+    void createsConfirmedScheduleWithDateAndTime() {
+        RoomScheduleRequestDto request = request();
+        request.setConfirmed(true);
+        request.setScheduledAt(LocalDateTime.of(2027, 1, 2, 14, 30));
+        when(scheduleRepository.save(any(Schedule.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        var result = roomScheduleService.createSchedule(ROOM_ID, USER_ID, request);
+        assertThat(result.isConfirmed()).isTrue();
+        assertThat(result.getScheduledAt()).isEqualTo(request.getScheduledAt());
     }
 
     private Schedule schedule(String useYn) {

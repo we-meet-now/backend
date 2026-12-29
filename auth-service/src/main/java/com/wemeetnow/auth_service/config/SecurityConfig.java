@@ -51,6 +51,7 @@ public class SecurityConfig {
                                  .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/user-places/**")).authenticated()
                                  .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/user-places")).authenticated()
                                  .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/api/auth/v1/friends/invitations")).authenticated()
+                                 .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/friend-request-notifications/**")).authenticated()
                                  // Guest tokens do not establish a SecurityContext, so the controller validates both token types.
                                  .requestMatchers(AntPathRequestMatcher.antMatcher(HttpMethod.POST, "/api/auth/v1/users/set-username")).permitAll()
                                  .requestMatchers(AntPathRequestMatcher.antMatcher("/api/auth/v1/login/page")).permitAll() // 카카오로그인 테스트용

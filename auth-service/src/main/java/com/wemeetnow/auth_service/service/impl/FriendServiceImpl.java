@@ -17,6 +17,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 @Service
 @RequiredArgsConstructor
@@ -57,7 +59,8 @@ public class FriendServiceImpl implements FriendService {
             throw new CustomException(ErrorCode.INVALID_INPUT_VALUE);
         }
         return friendRepository.acceptNewFriend(
-                receiveUserId, sendUserId, FriendStatus.NEW, FriendStatus.WAIT);
+                receiveUserId, sendUserId, FriendStatus.NEW, FriendStatus.WAIT,
+                LocalDateTime.now(ZoneId.of("Asia/Seoul")));
     }
 
     @Override

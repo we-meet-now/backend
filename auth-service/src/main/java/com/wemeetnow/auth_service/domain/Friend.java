@@ -5,6 +5,7 @@ import com.wemeetnow.auth_service.domain.enums.Role;
 import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.lang.Nullable;
+import java.time.LocalDateTime;
 
 @Entity
 @Getter @Setter
@@ -27,4 +28,19 @@ public class Friend extends BaseTime {
     @Enumerated(EnumType.STRING)
     @Column(name = "friend_status")
     private FriendStatus friendStatus;
+
+    @Column(name = "request_notification_read_at")
+    private LocalDateTime requestNotificationReadAt;
+
+    @Column(name = "request_notification_deleted_at")
+    private LocalDateTime requestNotificationDeletedAt;
+
+    @Column(name = "acceptance_notification_created_at")
+    private LocalDateTime acceptanceNotificationCreatedAt;
+
+    @Column(name = "acceptance_notification_read_at")
+    private LocalDateTime acceptanceNotificationReadAt;
+
+    @Column(name = "acceptance_notification_deleted_at")
+    private LocalDateTime acceptanceNotificationDeletedAt;
 }

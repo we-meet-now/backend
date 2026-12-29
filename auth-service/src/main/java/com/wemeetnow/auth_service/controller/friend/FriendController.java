@@ -67,7 +67,8 @@ public class FriendController {
     @Operation(
             summary = "친구 목록 조회",
             description = "Authorization 헤더의 JWT로 로그인 사용자를 확인하고, 해당 사용자의 친구 관계 목록을 조회합니다. " +
-                    "삭제된 친구 관계는 결과에서 제외됩니다."
+                    "삭제된 친구 관계는 결과에서 제외되며, 대기 중이거나 숨김·차단된 관계도 상태와 함께 반환합니다. " +
+                    "friendName은 사용자명, friendNickname은 닉네임입니다."
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "친구 목록 조회 성공",

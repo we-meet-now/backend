@@ -11,6 +11,7 @@ import com.wemeetnow.auth_service.service.impl.FriendServiceImpl;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.time.LocalDateTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -18,6 +19,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.*;
 
 class FriendServiceImplTest {
     private final FriendRepository friendRepository = mock(FriendRepository.class);
@@ -76,12 +78,12 @@ class FriendServiceImplTest {
 
     @Test
     void acceptsOnlyPendingFriendInvitations() {
-        when(friendRepository.acceptNewFriend(1L, 2L, FriendStatus.NEW, FriendStatus.WAIT)).thenReturn(1);
+        when(friendRepository.acceptNewFriend(eq(1L), eq(2L), eq(FriendStatus.NEW), eq(FriendStatus.WAIT), any(LocalDateTime.class))).thenReturn(1);
 
         int updatedCount = friendService.acceptNewFriend(1L, 2L);
 
         assertThat(updatedCount).isEqualTo(1);
-        verify(friendRepository).acceptNewFriend(1L, 2L, FriendStatus.NEW, FriendStatus.WAIT);
+        verify(friendRepository).acceptNewFriend(eq(1L), eq(2L), eq(FriendStatus.NEW), eq(FriendStatus.WAIT), any(LocalDateTime.class));
     }
 
     @Test
@@ -92,7 +94,7 @@ class FriendServiceImplTest {
                 .isEqualTo(ErrorCode.INVALID_INPUT_VALUE);
         verify(friendRepository, never()).acceptNewFriend(
                 org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
-                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+                org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     }
 
     @Test

@@ -14,4 +14,9 @@ public class FriendInfoDto {
     private String friendName;
     private String friendImgUrl;
     private String friendStatus;
+    private String friendNickname;
+
+    public FriendInfoDto(Long friendId, String friendName, String friendImgUrl, String friendStatus) {
+        this(friendId, friendName, friendImgUrl, friendStatus, null);
+    }
 }

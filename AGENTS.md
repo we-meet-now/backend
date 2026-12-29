@@ -1,5 +1,11 @@
 # Repository Instructions
 
+## Database DDL and Backend Restarts
+
+- Never use `ddl-auto=create` or `create-drop` to apply schema changes to the user's database; preserve existing data.
+- When a schema change is needed, inspect the target database and affected schema first. Prepare a non-destructive migration, obtain approval where required, apply the DDL directly to the intended database, and verify it.
+- When backend source changes require a restart, tell the user which service or services to restart in IntelliJ using `ddl-auto=update`. Wait for the user to confirm the restart, then verify the affected functionality. Do not stop or restart the user's running services yourself.
+
 ## Windows Test Worktrees
 
 - On Windows, when creating a Git worktree to test a commit or branch separately, create the worktree on the same drive as the project being tested. For example, if the project is on `D:`, put the test worktree on `D:` as well; do not use the default `C:` temporary directory for the worktree.

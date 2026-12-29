@@ -50,6 +50,21 @@ public class ChatNotificationService {
         return notifications.findTop100ByUserIdOrderByIdDesc(userId);
     }
 
+    @Transactional(readOnly = true)
+    public long unreadCount(Long userId) {
+        return notifications.countByUserIdAndReadAtIsNull(userId);
+    }
+
+    @Transactional
+    public boolean markRead(Long userId, Long id) {
+        return notifications.markRead(id, userId, LocalDateTime.now()) != 0;
+    }
+
+    @Transactional
+    public void markAllRead(Long userId) {
+        notifications.markAllRead(userId, LocalDateTime.now());
+    }
+
     @Transactional
     public boolean delete(Long userId, Long id) {
         return notifications.deleteByIdAndUserId(id, userId) != 0;

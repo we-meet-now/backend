@@ -5,7 +5,10 @@ import lombok.*;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "chat_notification", indexes = @Index(name = "idx_chat_notification_user", columnList = "user_id,id"))
+@Table(name = "chat_notification", indexes = {
+        @Index(name = "idx_chat_notification_user", columnList = "user_id,id"),
+        @Index(name = "idx_chat_notification_user_read", columnList = "user_id,read_at")
+})
 @Getter
 @NoArgsConstructor
 @AllArgsConstructor
@@ -26,4 +29,6 @@ public class ChatNotification {
     private String message;
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+    @Column(name = "read_at")
+    private LocalDateTime readAt;
 }

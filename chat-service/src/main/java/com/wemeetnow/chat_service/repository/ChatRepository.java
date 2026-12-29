@@ -32,7 +32,9 @@ public interface ChatRepository extends JpaRepository<Chat, Long> {
                                       @Param("userId") Long userId,
                                       @Param("now") LocalDateTime now);
 
-    @Query("SELECT COUNT(c) FROM Chat c WHERE c.chatRoomId = :roomId AND c.chatId NOT IN (" +
+    @Query("SELECT COUNT(c) FROM Chat c WHERE c.chatRoomId = :roomId " +
+            "AND (c.chatType IS NULL OR c.chatType <> com.wemeetnow.chat_service.domain.enums.ChatType.ENTER) " +
+            "AND c.chatId NOT IN (" +
             "SELECT cr.chatId FROM ChatRead cr WHERE cr.userId = :userId)")
     int countNotReadByRoomIdAndUserId(@Param("roomId") Long roomId, @Param("userId") Long userId);
 

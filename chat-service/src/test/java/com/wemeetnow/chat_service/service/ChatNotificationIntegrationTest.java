@@ -1,6 +1,7 @@
 package com.wemeetnow.chat_service.service;
 
 import com.wemeetnow.chat_service.config.common.CurrentUserAuditorAware;
+import com.wemeetnow.chat_service.domain.ChatNotification;
 import com.wemeetnow.chat_service.domain.ChatParticipant;
 import com.wemeetnow.chat_service.domain.ChatRoom;
 import com.wemeetnow.chat_service.repository.ChatNotificationRepository;
@@ -13,6 +14,8 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 
 import java.util.List;
+import java.time.LocalDateTime;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -62,6 +65,44 @@ class ChatNotificationIntegrationTest {
         assertThatThrownBy(() -> service.createForMessage(room.getChatRoomId(), 1L, "이름", "메시지"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(notifications.count()).isZero();
+    }
+
+    @Test
+    void readOperationsAreIdempotentAndScopedToTheOwner() {
+        ChatNotification first = notifications.saveAndFlush(notification(1L));
+        ChatNotification second = notifications.saveAndFlush(notification(1L));
+        ChatNotification other = notifications.saveAndFlush(notification(2L));
+        assertThat(service.unreadCount(1L)).isEqualTo(2);
+        assertThat(service.markRead(2L, first.getId())).isFalse();
+        assertThat(service.unreadCount(1L)).isEqualTo(2);
+
+        assertThat(service.markRead(1L, first.getId())).isTrue();
+        LocalDateTime readAt = notifications.findById(first.getId()).orElseThrow().getReadAt();
+        assertThat(readAt).isNotNull();
+        assertThat(service.markRead(1L, first.getId())).isTrue();
+        assertThat(notifications.findById(first.getId()).orElseThrow().getReadAt()).isEqualTo(readAt);
+        assertThat(service.unreadCount(1L)).isEqualTo(1);
+
+        service.markAllRead(1L);
+        assertThat(service.unreadCount(1L)).isZero();
+        assertThat(notifications.findById(second.getId()).orElseThrow().getReadAt()).isNotNull();
+        assertThat(notifications.findById(other.getId()).orElseThrow().getReadAt()).isNull();
+        assertThat(service.unreadCount(2L)).isEqualTo(1);
+        assertThat(service.markRead(1L, Long.MAX_VALUE)).isFalse();
+    }
+
+    @Test
+    void unreadCountAndMarkAllIncludeNotificationsBeyondListLimit() {
+        notifications.saveAllAndFlush(IntStream.range(0, 105).mapToObj(i -> notification(1L)).toList());
+        assertThat(service.list(1L)).hasSize(100);
+        assertThat(service.unreadCount(1L)).isEqualTo(105);
+        service.markAllRead(1L);
+        assertThat(service.unreadCount(1L)).isZero();
+    }
+
+    private static ChatNotification notification(Long userId) {
+        return ChatNotification.builder().userId(userId).chatRoomId(1L).roomName("방")
+                .senderName("보낸 사람").message("메시지").createdAt(LocalDateTime.now()).build();
     }
 
     private static ChatParticipant participant(Long room, Long user, char active) {

@@ -30,12 +30,13 @@ public class ChatNotificationController {
     private final ChatPushService push;
 
     record NotificationDto(Long id, Long chatRoomId, String roomName, String senderName,
-                           String message, LocalDateTime createdAt) {
+                           String message, LocalDateTime createdAt, LocalDateTime readAt) {
         static NotificationDto from(ChatNotification value) {
             return new NotificationDto(value.getId(), value.getChatRoomId(), value.getRoomName(),
-                    value.getSenderName(), value.getMessage(), value.getCreatedAt());
+                    value.getSenderName(), value.getMessage(), value.getCreatedAt(), value.getReadAt());
         }
     }
+    record UnreadCountDto(long count) {}
     record SubscriptionRequest(String endpoint, String p256dh, String auth) {}
     record EndpointRequest(String endpoint) {}
 
@@ -56,6 +57,41 @@ public class ChatNotificationController {
     @GetMapping
     public CommonApiResponse<List<NotificationDto>> list(HttpServletRequest request) {
         return ok(notifications.list(userId(request)).stream().map(NotificationDto::from).toList());
+    }
+
+    @Operation(summary = "읽지 않은 채팅 알림 수", description = "Bearer 토큰으로 인증된 사용자의 읽지 않은 전체 채팅 알림 수를 조회합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = CommonApiResponse.class))),
+            @ApiResponse(responseCode = "401", description = "인증 실패")
+    })
+    @GetMapping("/unread-count")
+    public CommonApiResponse<UnreadCountDto> unreadCount(HttpServletRequest request) {
+        return ok(new UnreadCountDto(notifications.unreadCount(userId(request))));
+    }
+
+    @Operation(summary = "채팅 알림 읽음 처리", description = "Bearer 토큰으로 인증된 사용자의 알림 ID를 읽음 처리합니다. 이미 읽은 알림도 성공합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "읽음 처리 성공", content = @Content(schema = @Schema(implementation = CommonApiResponse.class))),
+            @ApiResponse(responseCode = "401", description = "인증 실패"),
+            @ApiResponse(responseCode = "404", description = "본인의 알림이 없음")
+    })
+    @PutMapping("/{id}/read")
+    public CommonApiResponse<Void> markRead(@PathVariable Long id, HttpServletRequest request) {
+        if (!notifications.markRead(userId(request), id)) {
+            throw new ChatRoomParticipantException(ApiStatusCode.RESOURCE_NOT_FOUND, HttpStatus.NOT_FOUND, "알림이 없습니다.");
+        }
+        return ok(null);
+    }
+
+    @Operation(summary = "채팅 알림 모두 읽음 처리", description = "Bearer 토큰으로 인증된 사용자의 읽지 않은 채팅 알림 전체를 읽음 처리합니다.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "모두 읽음 처리 성공", content = @Content(schema = @Schema(implementation = CommonApiResponse.class))),
+            @ApiResponse(responseCode = "401", description = "인증 실패")
+    })
+    @PutMapping("/read-all")
+    public CommonApiResponse<Void> markAllRead(HttpServletRequest request) {
+        notifications.markAllRead(userId(request));
+        return ok(null);
     }
 
     @Operation(summary = "채팅 알림 삭제", description = "Bearer 토큰으로 인증된 사용자의 알림 ID를 삭제합니다. 다른 사용자의 알림은 삭제할 수 없습니다.")

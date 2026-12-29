@@ -52,4 +52,22 @@ class ChatNotificationControllerTest {
                 .isInstanceOfSatisfying(ChatRoomParticipantException.class,
                         ex -> assertThat(ex.getHttpStatus().value()).isEqualTo(404));
     }
+
+    @Test
+    void readsAndCountsOnlyForAuthenticatedUser() {
+        when(notifications.unreadCount(42L)).thenReturn(7L);
+        when(notifications.markRead(42L, 10L)).thenReturn(true);
+        assertThat(controller.unreadCount(request).getData().count()).isEqualTo(7);
+        assertThat(controller.markRead(10L, request).getStatusCode()).isEqualTo("2000");
+        assertThat(controller.markAllRead(request).getStatusCode()).isEqualTo("2000");
+        verify(notifications).markAllRead(42L);
+    }
+
+    @Test
+    void cannotMarkAnotherUsersNotificationRead() {
+        when(notifications.markRead(42L, 10L)).thenReturn(false);
+        assertThatThrownBy(() -> controller.markRead(10L, request))
+                .isInstanceOfSatisfying(ChatRoomParticipantException.class,
+                        ex -> assertThat(ex.getHttpStatus().value()).isEqualTo(404));
+    }
 }

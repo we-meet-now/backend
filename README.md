@@ -20,6 +20,8 @@ Homebrew가 설치되어 있다면 다음과 같이 설치합니다.
 brew install openjdk@17
 ```
 
+
+
 각 터미널에서 JDK를 설정하고 버전을 확인합니다.
 
 ```bash

@@ -69,7 +69,7 @@ class GoogleCalendarServiceTest {
             urls.add(url);
             String json;
             if (url.contains("oauth2.googleapis.com/token")) {
-                json = "{\"access_token\":\"access\",\"refresh_token\":\"secret-refresh\",\"scope\":\"https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/userinfo.email\"}";
+                json = "{\"access_token\":\"access\",\"refresh_token\":\"secret-refresh\",\"scope\":\"https://www.googleapis.com/auth/calendar https://www.googleapis.com/auth/userinfo.email\"}";
             } else if (url.contains("/userinfo")) {
                 json = "{\"email\":\"test@example.com\",\"verified_email\":true}";
             } else if (url.contains("calendarList")) {
@@ -107,7 +107,7 @@ class GoogleCalendarServiceTest {
         WebClient.Builder client = WebClient.builder().exchangeFunction(request -> {
             String url = request.url().toString();
             if (url.contains("oauth2.googleapis.com/token")) {
-                return json(HttpStatus.OK, "{\"access_token\":\"access\",\"refresh_token\":\"refresh\"}");
+                return json(HttpStatus.OK, "{\"access_token\":\"access\",\"refresh_token\":\"refresh\",\"scope\":\"https://www.googleapis.com/auth/calendar\"}");
             }
             if (url.contains("/userinfo")) {
                 return json(HttpStatus.OK, "{\"email\":\"test@example.com\",\"verified_email\":true}");
@@ -157,7 +157,7 @@ class GoogleCalendarServiceTest {
         WebClient.Builder client = WebClient.builder().exchangeFunction(request -> {
             String url = request.url().toString();
             if (url.contains("oauth2.googleapis.com/token")) {
-                return json(HttpStatus.OK, "{\"access_token\":\"access\",\"refresh_token\":\"refresh\"}");
+                return json(HttpStatus.OK, "{\"access_token\":\"access\",\"refresh_token\":\"refresh\",\"scope\":\"https://www.googleapis.com/auth/calendar\"}");
             }
             if (url.contains("/userinfo")) {
                 return json(HttpStatus.OK, "{\"email\":\"test@example.com\",\"verified_email\":true}");
@@ -204,7 +204,7 @@ class GoogleCalendarServiceTest {
                 "{\"access_token\":\"access\",\"refresh_token\":\"refresh\",\"scope\":\"https://www.googleapis.com/auth/userinfo.email\"}",
                 ErrorCode.GOOGLE_CALENDAR_SCOPE_MISSING);
         assertConnectError(HttpStatus.OK,
-                "{\"access_token\":\"access\",\"scope\":\"https://www.googleapis.com/auth/calendar.readonly\"}",
+                "{\"access_token\":\"access\",\"scope\":\"https://www.googleapis.com/auth/calendar\"}",
                 ErrorCode.GOOGLE_OAUTH_REFRESH_TOKEN_MISSING);
     }
 
@@ -234,7 +234,7 @@ class GoogleCalendarServiceTest {
             String url = request.url().toString();
             if (url.contains("oauth2.googleapis.com/token")) {
                 return Mono.just(ClientResponse.create(HttpStatus.OK).header("Content-Type", MediaType.APPLICATION_JSON_VALUE)
-                        .body("{\"access_token\":\"access\",\"refresh_token\":\"refresh\"}").build());
+                        .body("{\"access_token\":\"access\",\"refresh_token\":\"refresh\",\"scope\":\"https://www.googleapis.com/auth/calendar\"}").build());
             }
             if (url.contains("/userinfo")) {
                 return Mono.just(ClientResponse.create(HttpStatus.OK).header("Content-Type", MediaType.APPLICATION_JSON_VALUE)

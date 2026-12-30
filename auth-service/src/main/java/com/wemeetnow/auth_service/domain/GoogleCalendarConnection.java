@@ -29,6 +29,9 @@ public class GoogleCalendarConnection {
     @Column(name = "state_expires_at")
     private Instant stateExpiresAt;
 
+    @Column(name = "write_authorized", nullable = false)
+    private boolean writeAuthorized;
+
     public GoogleCalendarConnection(Long userId) {
         this.userId = userId;
     }

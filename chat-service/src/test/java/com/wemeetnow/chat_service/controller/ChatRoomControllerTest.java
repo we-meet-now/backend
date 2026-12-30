@@ -259,6 +259,45 @@ class ChatRoomControllerTest {
     }
 
     @Test
+    void registersGuestWithInviteCodeBeforeEntering() {
+        GuestYnDto guestYnDto = new GuestYnDto();
+        guestYnDto.setIsGuestYn("Y");
+        when(chatRoomService.isGuestToken("guest-token")).thenReturn(guestYnDto);
+        when(chatService.isValidGuestToken("guest-token"))
+                .thenReturn(AuthGuestResponse.builder().userId(19L).uuId("guest-uuid").build());
+        when(chatRoomService.joinByEnterCode(5L, 19L, "valid-code")).thenReturn(true);
+        when(chatRoomService.enterRoomAndMarkRead(5L, 19L))
+                .thenReturn(new EnterRoomResponseDto("2000", "success", 0));
+        when(chatService.getChatList(5L, 19L)).thenReturn(List.of());
+        EnterRoomRequestDto entry = request(5L);
+        entry.setEnterCode("valid-code");
+
+        var response = controller.enterRoomAndMarkRead(entry, "Bearer guest-token", null);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody().getLoginedUserId()).isEqualTo(19L);
+        verify(chatRoomService).joinByEnterCode(5L, 19L, "valid-code");
+        verify(chatRoomService).enterRoomAndMarkRead(5L, 19L);
+    }
+
+    @Test
+    void rejectsUnregisteredGuestWithInvalidInviteCode() {
+        GuestYnDto guestYnDto = new GuestYnDto();
+        guestYnDto.setIsGuestYn("Y");
+        when(chatRoomService.isGuestToken("guest-token")).thenReturn(guestYnDto);
+        when(chatService.isValidGuestToken("guest-token"))
+                .thenReturn(AuthGuestResponse.builder().userId(19L).uuId("guest-uuid").build());
+        EnterRoomRequestDto entry = request(5L);
+        entry.setEnterCode("invalid-code");
+
+        var response = controller.enterRoomAndMarkRead(entry, "Bearer guest-token", null);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        verify(chatRoomService).joinByEnterCode(5L, 19L, "invalid-code");
+        verify(chatRoomService, never()).enterRoomAndMarkRead(5L, 19L);
+    }
+
+    @Test
     void returnsUnauthorizedForInvalidGuestTokenWhenEnteringRoom() {
         String guestToken = "invalid-guest-token";
         GuestYnDto guestYnDto = new GuestYnDto();

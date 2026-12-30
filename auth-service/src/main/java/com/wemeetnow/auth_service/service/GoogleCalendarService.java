@@ -51,7 +51,7 @@ public class GoogleCalendarService {
             "ACCESS_TOKEN_SCOPE_INSUFFICIENT", "insufficientPermissions",
             "rateLimitExceeded", "userRateLimitExceeded", "dailyLimitExceeded",
             "RESOURCE_EXHAUSTED", "PERMISSION_DENIED");
-    private static final String CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
+    private static final String CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar";
     private static final int CALENDAR_CONCURRENCY = 4;
     private final GoogleCalendarConnectionRepository repository;
     private final GoogleCalendarStateService states;
@@ -77,7 +77,7 @@ public class GoogleCalendarService {
     }
 
     public Status status(Long userId) {
-        return repository.findById(userId).filter(c -> c.getRefreshToken() != null)
+        return repository.findById(userId).filter(c -> c.getRefreshToken() != null && c.isWriteAuthorized())
                 .map(c -> new Status(true, c.getEmail())).orElse(new Status(false, null));
     }
 
@@ -109,8 +109,7 @@ public class GoogleCalendarService {
         form.add("redirect_uri", redirectUri);
         JsonNode token = tokenRequest(form, false);
         String accessToken = required(token, "access_token");
-        if (token.hasNonNull("scope")
-                && Arrays.stream(token.get("scope").asText().split("\\s+")).noneMatch(CALENDAR_SCOPE::equals)) {
+        if (Arrays.stream(token.path("scope").asText("").split("\\s+")).noneMatch(CALENDAR_SCOPE::equals)) {
             log.warn("Google Calendar authorization did not include the requested calendar scope.");
             throw new CustomException(ErrorCode.GOOGLE_CALENDAR_SCOPE_MISSING);
         }
@@ -129,6 +128,7 @@ public class GoogleCalendarService {
                 .orElseThrow(() -> new CustomException(ErrorCode.INVALID_INPUT_VALUE));
         connection.setEmail(email);
         connection.setRefreshToken(encrypt(refreshToken));
+        connection.setWriteAuthorized(true);
         repository.save(connection);
         return new Status(true, email);
     }
@@ -152,16 +152,12 @@ public class GoogleCalendarService {
         GoogleCalendarConnection connection = repository.findById(userId)
                 .filter(c -> c.getRefreshToken() != null)
                 .orElseThrow(() -> new CustomException(ErrorCode.GOOGLE_CALENDAR_NOT_CONNECTED));
-        checkConfiguration();
-        MultiValueMap<String, String> form = tokenForm();
-        form.add("grant_type", "refresh_token");
-        form.add("refresh_token", decrypt(connection.getRefreshToken()));
-        String accessToken = required(tokenRequest(form, true), "access_token");
+        String accessToken = accessToken(connection);
         String min = requested.atDay(1).atStartOfDay(zone).toInstant().toString();
         String max = requested.plusMonths(1).atDay(1).atStartOfDay(zone).toInstant().toString();
         UriComponentsBuilder calendarsUri = UriComponentsBuilder.fromUriString("https://www.googleapis.com/calendar/v3/users/me/calendarList")
                 .queryParam("maxResults", 250)
-                .queryParam("fields", "nextPageToken,items(id,summary)");
+                .queryParam("fields", "nextPageToken,items(id,summary,primary)");
         List<Event> result = pages(calendarsUri, accessToken, "calendar-list")
                 .concatMap(page -> Flux.fromIterable(page.path("items")))
                 .flatMapSequential(calendar -> calendarEvents(calendar, accessToken, min, max, timezone),
@@ -188,7 +184,8 @@ public class GoogleCalendarService {
                     String endValue = end.path(allDay ? "date" : "dateTime").asText("");
                     if (!startValue.isEmpty() && !endValue.isEmpty()) {
                         sink.next(new Event(required(event, "id"), calendarName,
-                                event.path("summary").asText("(제목 없음)"), startValue, endValue, allDay));
+                                event.path("summary").asText("(제목 없음)"), startValue, endValue, allDay,
+                                calendar.path("primary").asBoolean(false)));
                     }
                 });
     }
@@ -205,6 +202,14 @@ public class GoogleCalendarService {
         form.add("client_id", clientId);
         form.add("client_secret", clientSecret);
         return form;
+    }
+
+    String accessToken(GoogleCalendarConnection connection) {
+        checkConfiguration();
+        MultiValueMap<String, String> form = tokenForm();
+        form.add("grant_type", "refresh_token");
+        form.add("refresh_token", decrypt(connection.getRefreshToken()));
+        return required(tokenRequest(form, true), "access_token");
     }
 
     private String pageUri(UriComponentsBuilder builder, String pageToken) {
@@ -277,7 +282,7 @@ public class GoogleCalendarService {
                 });
     }
 
-    private CustomException googleGetError(WebClientResponseException ex, String operation) {
+    CustomException googleGetError(WebClientResponseException ex, String operation) {
         String reason = googleApiReason(ex);
         log.warn("Google Calendar request failed (operation: {}, HTTP status: {}, reason: {}).",
                 operation, ex.getStatusCode().value(), reason);

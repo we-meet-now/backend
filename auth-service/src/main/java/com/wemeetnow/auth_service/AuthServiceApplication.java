@@ -9,6 +9,7 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.context.annotation.Bean;
 import org.springframework.data.domain.AuditorAware;
 import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import io.github.cdimascio.dotenv.Dotenv;
 
 import java.nio.file.Files;
@@ -19,6 +20,7 @@ import java.util.TimeZone;
 @SpringBootApplication
 //@EnableDiscoveryClient
 @EnableJpaAuditing(auditorAwareRef = "auditorAware") // @CreatedDate, @LastModifiedDate 적용위함, 생성자, 수정자 user_id값 자동 관리
+@EnableScheduling
 public class AuthServiceApplication {
 	@Autowired
 	private PrincipalDetails principalDetails;

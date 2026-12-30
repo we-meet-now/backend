@@ -8,16 +8,25 @@ auth-service 환경 변수:
 - `GOOGLE_CALENDAR_CLIENT_SECRET`: OAuth 클라이언트 보안 비밀번호
 - `GOOGLE_CALENDAR_REDIRECT_URI`: Google에 등록한 프런트 `/calendar`의 정확한 URL
 - `GOOGLE_CALENDAR_ENCRYPTION_KEY`: Base64로 인코딩한 무작위 32바이트 키. 배포 간 동일하게 유지하고 안전한 비밀 저장소에 보관한다. 키가 바뀌면 기존 연결을 복호화할 수 없다.
+- `GOOGLE_CALENDAR_WEBHOOK_URL`: Google이 접근할 수 있는 유효한 공개 HTTPS 웹훅 주소. 개발 환경은 `https://backend-auth-service-dev.onrender.com/api/auth/v1/google-calendar/webhook`을 사용한다. `google.calendar.webhook-url` 설정으로도 지정할 수 있다.
 
 이 값은 프로세스 환경 변수나 실행 작업 디렉터리의 `.env.local`(local 프로필 기준)에 설정하고 auth-service를 재시작한다. 프로젝트 루트에서 실행할 때 해당 폴더에 `.env.local`이 없으면 `auth-service/.env.local`을 사용한다. `.env` 파일과 비밀 값은 Git에 추가하지 않는다.
 
-운영 DB에 `google_calendar_postgresql.sql`을 적용한다. 로컬·개발 환경의 Hibernate `ddl-auto=update`도 테이블을 생성하지만, 운영에서는 명시적으로 SQL을 적용한다.
+DB에 기존 `google_calendar_postgresql.sql`과 `google_calendar_sync_postgresql.sql`을 순서대로 적용한다. 동기화 테이블은 JPA 엔티티가 아니므로 `ddl-auto=update`만으로 생성되지 않는다. 대상 DB와 백업을 먼저 확인한다.
 
-회원이 화면에서 서비스 로그인 계정과 별도로 Google 계정을 선택하고 읽기 권한을 허용해야 한다. 선택한 계정의 캘린더 목록과 월별 일정을 Google에서 조회하며, 일정은 DB에 저장하지 않는다. 연결 해제는 앱의 토큰을 삭제한다. Google 계정의 권한 자체는 Google 계정 보안 설정에서 취소할 수 있다.
+회원이 화면에서 서비스 로그인 계정과 별도로 Google 계정을 선택하고 캘린더 읽기·쓰기 권한을 허용해야 한다. 기존 읽기 전용 연결도 다시 연결해야 한다. Google 기본 캘린더 원본과 반복 일정 예외를 회원별 DB에 저장하며, 화면의 월별 목록은 종전처럼 Google에서 직접 조회한다. 기본 캘린더의 개별 일정만 서비스에서 수정·삭제할 수 있다. 연결 해제는 앱의 토큰과 DB 복사본을 삭제하지만 Google 일정은 삭제하지 않는다.
+
+## 동기화 동작
+
+- Google 변경 알림은 서명 대신 무작위 채널 토큰, 채널 ID, 리소스 ID로 검증한다. 알림 수신 후 스케줄러가 변경분을 가져온다. 유효한 공개 HTTPS 인증서가 필요하다.
+- 최초에는 기본 캘린더 전체 원본을 저장하고, 이후 sync token으로 변경분과 삭제를 반영한다. 토큰 만료(410) 시 전체 조회가 성공한 후 기존 복사본을 교체한다. 반복 마스터와 취소된 반복 예외도 보존한다.
+- 웹훅 채널은 만료 전에 갱신한다. 알림 누락을 복구하기 위해 최소 5분마다 재동기화하며, 오류 시 5분 후 재시도한다. 화면은 열린 상태에서 30초마다 Google을 다시 조회한다.
+- 서비스 수정·삭제는 Google에 조건부 요청(`If-Match`)을 먼저 보내 성공한 경우 DB에도 반영한다. Google 변경 시각이 서비스 요청보다 최신이면 Google 변경을 유지하고 충돌을 표시한다. 시각 비교는 서버와 Google의 시계 정확도에 의존하며, 무응답 등으로 Google 처리 결과가 불확실할 때는 다음 동기화로 복구한다. 반복 일정은 선택한 발생 일정만 변경한다.
+- 장애 또는 설정 오류는 auth-service의 `Google Calendar sync` / `watch registration` 경고를 확인한다. 웹훅 주소가 설정되지 않거나 접근 불가능하면 빠른 알림은 동작하지 않지만 주기적 동기화는 계속된다.
 
 ## 신규 사용자의 Google 계정 연결
 
-서비스 회원가입 이메일이 Google 계정일 필요는 없다. 각 회원은 `/calendar`에서 **Google 캘린더 연결하기**를 누르고, 연결할 Google 계정을 선택한 뒤 캘린더 읽기 권한에 직접 동의한다. 연결 정보는 서비스 회원별로 저장되며, 다른 회원의 캘린더를 공유하거나 대신 연결하지 않는다.
+서비스 회원가입 이메일이 Google 계정일 필요는 없다. 각 회원은 `/calendar`에서 **Google 캘린더 연결하기**를 누르고, 연결할 Google 계정을 선택한 뒤 캘린더 읽기·쓰기 권한에 직접 동의한다. 연결 정보는 서비스 회원별로 저장되며, 다른 회원의 캘린더를 공유하거나 대신 연결하지 않는다.
 
 새로운 Google 계정을 운영자가 미리 추가해야 하는지는 Google OAuth 앱의 공개 상태에 따라 다르다.
 
@@ -35,7 +44,7 @@ Google 동의 후 연결이 실패하면 auth-service 로그의 `Google Calendar
 
 - `invalid_client` 또는 `unauthorized_client`: OAuth 클라이언트 ID와 보안 비밀번호가 같은 웹 애플리케이션 클라이언트에서 발급된 값인지 확인한다.
 - `invalid_grant`: 인증 코드가 만료되었거나 이미 사용된 경우이므로 앱에서 연결을 다시 시작한다.
-- `calendar scope` 또는 `refresh token` 누락: Google 동의 화면에서 캘린더 읽기 권한을 허용하고 연결을 다시 시도한다.
+- `calendar scope` 또는 `refresh token` 누락: Google 동의 화면에서 캘린더 읽기·쓰기 권한을 허용하고 연결을 다시 시도한다.
 - `profile` 조회 실패: Google 계정 이메일 접근 권한과 Google OAuth 설정을 확인한다.
 - `calendar-list` 또는 `events` 조회 실패: OAuth 클라이언트가 속한 Google Cloud 프로젝트의 Calendar API 활성화 및 계정 권한을 확인한다. 로그의 `reason`이 `SERVICE_DISABLED` 또는 `accessNotConfigured`면 [Calendar API 사용 설정](https://console.cloud.google.com/apis/library/calendar-json.googleapis.com)을 확인한다. 권한 부족은 계정을 다시 연결하고, 요청 한도 초과는 잠시 후 재시도한다. 그 외 403은 Google Cloud 조직 정책 등도 확인해야 하므로 API 비활성화로 단정하지 않는다.
 
@@ -56,7 +65,7 @@ Google은 2027년 4월 1일부터 별도로 선택한 Scaled 요금제의 REST A
 
 ## API 요청·응답 예시
 
-모든 요청에 회원 Access Token을 `Authorization: Bearer <회원_ACCESS_TOKEN>` 헤더로 전달한다. 아래 값은 예시이며, `code`와 `state`는 실제 Google 동의 과정에서 받은 값을 사용한다. Swagger UI에서도 각 API의 예시를 확인할 수 있다.
+회원 API 요청에 Access Token을 `Authorization: Bearer <회원_ACCESS_TOKEN>` 헤더로 전달한다. Google 웹훅은 회원 JWT 대신 채널 토큰을 검증한다. 아래 값은 예시이며, `code`와 `state`는 실제 Google 동의 과정에서 받은 값을 사용한다. Swagger UI에서도 각 API의 예시를 확인할 수 있다.
 
 ### 1. 연결 상태 조회
 
@@ -93,7 +102,7 @@ Authorization: Bearer <회원_ACCESS_TOKEN>
 {
   "statusCode": "2000",
   "data": {
-    "url": "https://accounts.google.com/o/oauth2/v2/auth?client_id=example-client-id&redirect_uri=https%3A%2F%2Fexample.com%2Fcalendar&response_type=code&access_type=offline&prompt=select_account%20consent&state=example-state&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email"
+    "url": "https://accounts.google.com/o/oauth2/v2/auth?client_id=example-client-id&redirect_uri=https%3A%2F%2Fexample.com%2Fcalendar&response_type=code&access_type=offline&prompt=select_account%20consent&state=example-state&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email"
   },
   "message": "요청을 처리했습니다."
 }
@@ -150,7 +159,8 @@ Authorization: Bearer <회원_ACCESS_TOKEN>
         "title": "회의",
         "start": "2026-03-10T10:00:00+09:00",
         "end": "2026-03-10T11:00:00+09:00",
-        "allDay": false
+        "allDay": false,
+        "editable": true
       },
       {
         "id": "event-2",
@@ -158,7 +168,8 @@ Authorization: Bearer <회원_ACCESS_TOKEN>
         "title": "휴가",
         "start": "2026-03-12",
         "end": "2026-03-14",
-        "allDay": true
+        "allDay": true,
+        "editable": true
       }
     ]
   },
@@ -196,3 +207,15 @@ Authorization: Bearer <회원_ACCESS_TOKEN>
 ```
 
 공통적으로 유효하지 않은 연월·시간대 또는 만료된 `state`는 HTTP 400, 회원 인증 실패는 HTTP 401, Google 연동 오류는 HTTP 502로 처리한다.
+
+### 6. 기본 캘린더 일정 수정·삭제
+
+```http
+PATCH /api/auth/v1/google-calendar/events/<eventId>
+Authorization: Bearer <회원_ACCESS_TOKEN>
+Content-Type: application/json
+
+{"title":"회의","start":"2026-03-10T10:00:00+09:00","end":"2026-03-10T11:00:00+09:00","allDay":false}
+```
+
+종일 일정은 `allDay`를 `true`로 지정하고 시작·종료를 `YYYY-MM-DD`로 전달하며 종료일은 제외한다. 삭제는 같은 경로로 `DELETE` 요청을 보낸다. Google이 더 최근에 변경했거나 연결이 만료된 경우 HTTP 409, 없는 일정은 HTTP 404다.

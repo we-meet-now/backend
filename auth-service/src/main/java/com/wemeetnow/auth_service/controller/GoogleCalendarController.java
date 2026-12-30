@@ -47,10 +47,10 @@ public class GoogleCalendarController {
         return logged(request, PATH + "/status", user -> service.status(user.getId()));
     }
 
-    @Operation(summary = "Google 캘린더 연결 시작", description = "회원 JWT로 Google 계정 선택 및 읽기 권한 동의 URL을 생성합니다. 서비스 로그인 계정과 별도로 Google 계정을 선택할 수 있으며 유효기간은 10분입니다.")
+    @Operation(summary = "Google 캘린더 연결 시작", description = "회원 JWT로 Google 계정 선택 및 읽기·쓰기 권한 동의 URL을 생성합니다. 서비스 로그인 계정과 별도로 Google 계정을 선택할 수 있으며 유효기간은 10분입니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "동의 URL 생성", content = @Content(schema = @Schema(implementation = CommonApiResponse.class), examples = @ExampleObject(value = """
-                    {"statusCode":"2000","data":{"url":"https://accounts.google.com/o/oauth2/v2/auth?client_id=example-client-id&redirect_uri=https%3A%2F%2Fexample.com%2Fcalendar&response_type=code&access_type=offline&prompt=select_account%20consent&state=example-state&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar.readonly%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email"},"message":"요청을 처리했습니다."}
+                    {"statusCode":"2000","data":{"url":"https://accounts.google.com/o/oauth2/v2/auth?client_id=example-client-id&redirect_uri=https%3A%2F%2Fexample.com%2Fcalendar&response_type=code&access_type=offline&prompt=select_account%20consent&state=example-state&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcalendar%20https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fuserinfo.email"},"message":"요청을 처리했습니다."}
                     """))),
             @ApiResponse(responseCode = "401", description = "회원 인증 실패", content = @Content(schema = @Schema(implementation = CommonApiResponse.class))),
             @ApiResponse(responseCode = "500", description = "서버 설정 오류", content = @Content(schema = @Schema(implementation = CommonApiResponse.class)))
@@ -65,7 +65,7 @@ public class GoogleCalendarController {
             @ApiResponse(responseCode = "200", description = "연결 성공", content = @Content(schema = @Schema(implementation = CommonApiResponse.class), examples = @ExampleObject(value = """
                     {"statusCode":"2000","data":{"connected":true,"email":"user@example.com"},"message":"요청을 처리했습니다."}
                     """))),
-            @ApiResponse(responseCode = "400", description = "유효하지 않거나 만료된 요청 또는 캘린더 읽기 권한 미동의", content = @Content(schema = @Schema(implementation = CommonApiResponse.class))),
+            @ApiResponse(responseCode = "400", description = "유효하지 않거나 만료된 요청 또는 캘린더 읽기·쓰기 권한 미동의", content = @Content(schema = @Schema(implementation = CommonApiResponse.class))),
             @ApiResponse(responseCode = "401", description = "회원 인증 실패", content = @Content(schema = @Schema(implementation = CommonApiResponse.class))),
             @ApiResponse(responseCode = "502", description = "Google OAuth 클라이언트 오류, 오프라인 권한 누락 또는 Google 연동 실패", content = @Content(schema = @Schema(implementation = CommonApiResponse.class)))
     })
@@ -80,10 +80,10 @@ public class GoogleCalendarController {
         return logged(request, PATH + "/connect", user -> service.connect(user.getId(), body));
     }
 
-    @Operation(summary = "Google 캘린더 월별 일정", description = "회원 JWT와 year, month, IANA timezone을 사용하여 연결된 계정의 캘린더 일정을 조회합니다. 종일 일정의 종료일은 제외됩니다.")
+    @Operation(summary = "Google 캘린더 월별 일정", description = "회원 JWT와 year, month, IANA timezone을 사용하여 연결된 계정의 캘린더 일정을 Google에서 조회합니다. editable은 기본 캘린더 여부이며 종일 일정의 종료일은 제외됩니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "조회 성공", content = @Content(schema = @Schema(implementation = CommonApiResponse.class), examples = @ExampleObject(value = """
-                    {"statusCode":"2000","data":{"events":[{"id":"event-1","calendar":"내 캘린더","title":"회의","start":"2026-03-10T10:00:00+09:00","end":"2026-03-10T11:00:00+09:00","allDay":false},{"id":"event-2","calendar":"내 캘린더","title":"휴가","start":"2026-03-12","end":"2026-03-14","allDay":true}]},"message":"요청을 처리했습니다."}
+                    {"statusCode":"2000","data":{"events":[{"id":"event-1","calendar":"내 캘린더","title":"회의","start":"2026-03-10T10:00:00+09:00","end":"2026-03-10T11:00:00+09:00","allDay":false,"editable":true},{"id":"event-2","calendar":"내 캘린더","title":"휴가","start":"2026-03-12","end":"2026-03-14","allDay":true,"editable":true}]},"message":"요청을 처리했습니다."}
                     """))),
             @ApiResponse(responseCode = "400", description = "잘못된 연월 또는 시간대", content = @Content(schema = @Schema(implementation = CommonApiResponse.class))),
             @ApiResponse(responseCode = "401", description = "회원 인증 실패", content = @Content(schema = @Schema(implementation = CommonApiResponse.class))),
@@ -101,7 +101,7 @@ public class GoogleCalendarController {
         return logged(request, PATH + "/events", user -> service.events(user.getId(), year, month, timezone));
     }
 
-    @Operation(summary = "Google 캘린더 연결 해제", description = "회원 JWT로 본인의 저장된 Google 연결 정보를 삭제합니다.")
+    @Operation(summary = "Google 캘린더 연결 해제", description = "회원 JWT로 본인의 Google 연결 정보와 동기화된 서비스 DB 복사본을 삭제합니다. Google의 일정은 삭제하지 않습니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "연결 정보 삭제", content = @Content(schema = @Schema(implementation = CommonApiResponse.class), examples = @ExampleObject(value = """
                     {"statusCode":"2000","data":null,"message":"요청을 처리했습니다."}

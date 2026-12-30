@@ -63,7 +63,8 @@ class GoogleCalendarSyncServiceTest {
 
         service.synchronizeLocked(42L);
 
-        assertThat(urls).hasSize(2).allMatch(url -> url.contains("syncToken=old%2B%2F%3D"));
+        assertThat(urls).hasSize(2).allMatch(url -> url.contains("syncToken=old%2B%2F%3D")
+                && url.contains("maxResults=100"));
         assertThat(urls.get(1)).contains("pageToken=next%2B%2F%3D");
         verify(jdbc).update(contains("DELETE FROM google_calendar_event WHERE user_id = ? AND event_id = ?"), eq(42L), eq("removed"));
         verify(jdbc).update(contains("INSERT INTO google_calendar_event"), eq(42L), eq("instance"), contains("\"recurringEventId\":\"series\""));

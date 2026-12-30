@@ -46,7 +46,9 @@ public class GoogleCalendarSyncService {
         this.transactions = transactions;
         this.connections = connections;
         this.calendar = calendar;
-        this.client = client.build();
+        this.client = client.clone()
+                .codecs(config -> config.defaultCodecs().maxInMemorySize(GoogleCalendarService.MAX_GOOGLE_RESPONSE_BYTES))
+                .build();
         this.webhookUrl = webhookUrl;
     }
 
@@ -149,7 +151,7 @@ public class GoogleCalendarSyncService {
         List<JsonNode> events = new ArrayList<>();
         String pageToken = null;
         do {
-            String uri = EVENTS_URL + "?maxResults=2500&showDeleted=true";
+            String uri = EVENTS_URL + "?maxResults=100&showDeleted=true";
             if (syncToken != null) uri += "&syncToken=" + UriUtils.encode(syncToken, StandardCharsets.UTF_8);
             if (pageToken != null) uri += "&pageToken=" + UriUtils.encode(pageToken, StandardCharsets.UTF_8);
             JsonNode page = client.get().uri(URI.create(uri))

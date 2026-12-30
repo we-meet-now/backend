@@ -42,6 +42,7 @@ import java.util.concurrent.TimeoutException;
 @Service
 @Slf4j
 public class GoogleCalendarService {
+    static final int MAX_GOOGLE_RESPONSE_BYTES = 8 * 1024 * 1024;
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
     private static final Set<String> OAUTH_ERRORS = Set.of(
             "invalid_client", "invalid_grant", "invalid_request", "unauthorized_client",
@@ -69,7 +70,8 @@ public class GoogleCalendarService {
             @Value("${google.calendar.encryption-key:${GOOGLE_CALENDAR_ENCRYPTION_KEY:}}") String encryptionKey) {
         this.repository = repository;
         this.states = states;
-        this.client = builder.build();
+        this.client = builder.clone()
+                .codecs(config -> config.defaultCodecs().maxInMemorySize(MAX_GOOGLE_RESPONSE_BYTES)).build();
         this.clientId = clientId;
         this.clientSecret = clientSecret;
         this.redirectUri = redirectUri;

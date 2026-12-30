@@ -6,6 +6,7 @@ plugins {
 
 group = 'com.wemeetnow'
 version = '0.0.1-SNAPSHOT'
+description = 'auth-service for wemeetnow project'
 
 java {
 	toolchain {

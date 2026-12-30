@@ -38,7 +38,9 @@ public class GoogleCalendarEventService {
         this.connections = connections;
         this.calendar = calendar;
         this.jdbc = jdbc;
-        this.client = client.build();
+        this.client = client.clone()
+                .codecs(config -> config.defaultCodecs().maxInMemorySize(GoogleCalendarService.MAX_GOOGLE_RESPONSE_BYTES))
+                .build();
         this.mapper = mapper;
     }
 

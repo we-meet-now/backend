@@ -27,6 +27,15 @@ public enum ErrorCode {
     FRIEND_RELATIONSHIP_NOT_FOUND(HttpStatus.NOT_FOUND, "4041", "친구 관계를 찾을 수 없습니다."),
     FRIEND_INVITATION_NOT_FOUND(HttpStatus.NOT_FOUND, "4042", "수락할 친구 초대를 찾을 수 없습니다."),
     FRIEND_ALREADY_EXISTS(HttpStatus.CONFLICT, "4090", "이미 친구이거나 친구 초대가 존재하는 사용자입니다."),
+    // 비밀번호 찾기(재설정) 관련 에러
+    PASSWORD_RESET_SEND_COOLDOWN(HttpStatus.TOO_MANY_REQUESTS, "4290", "인증번호는 60초 후에 다시 받을 수 있어요."),
+    PASSWORD_RESET_BUSY(HttpStatus.TOO_MANY_REQUESTS, "4290", "요청이 많아 잠시 후 다시 시도해 주세요."),
+    PASSWORD_RESET_CODE_INVALID(HttpStatus.BAD_REQUEST, "4002", "인증번호가 올바르지 않아요. 다시 확인해 주세요."),
+    PASSWORD_RESET_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "4003", "인증번호가 만료됐어요. 인증번호를 다시 받아 주세요."),
+    PASSWORD_RESET_ATTEMPTS_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "4291", "인증번호를 5회 잘못 입력했어요. 인증번호를 다시 받아 주세요."),
+    PASSWORD_RESET_TOKEN_INVALID(HttpStatus.BAD_REQUEST, "4004", "인증 시간이 지났어요. 처음부터 다시 진행해 주세요."),
+    PASSWORD_TOO_SHORT(HttpStatus.BAD_REQUEST, "4005", "비밀번호는 최소 6자 이상 입력해 주세요."),
+    PASSWORD_MISMATCH(HttpStatus.BAD_REQUEST, "4006", "비밀번호가 일치하지 않아요."),
     // 게스트 인증 관련 에러
     GUEST_USER_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "5051", "게스트 토큰 생성 중 사용자 생성에 실패했습니다."),
     GUEST_TOKEN_CREATE_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "5050", "게스트 토큰 생성에 실패했습니다."),

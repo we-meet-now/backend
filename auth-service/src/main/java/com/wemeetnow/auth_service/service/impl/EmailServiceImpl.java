@@ -53,8 +53,26 @@ public class EmailServiceImpl implements EmailService {
         EmailVerification verification = new EmailVerification(toEmail, verificationCode);
         verificationStorage.put(toEmail, verification);
 
+        sendCodeEmail(
+                toEmail,
+                "[위밋톡] 이메일 인증번호 안내",
+                "회원가입 절차를 완료하기 위해 아래의 인증번호를 입력해 주세요.",
+                verificationCode);
+    }
+
+    @Override
+    public void sendPasswordResetEmail(String toEmail, String code) {
+        // 인증번호 생성·저장·검증은 PasswordResetService가 맡는다. 여기서는 발송만 한다 (인증번호는 로그에 남기지 않는다)
+        sendCodeEmail(
+                toEmail,
+                "[위밋톡] 비밀번호 재설정 인증번호 안내",
+                "비밀번호를 다시 설정하기 위해 아래의 인증번호를 입력해 주세요.",
+                code);
+    }
+
+    /** 인증번호 메일 공통 템플릿(AU-02와 같은 구성)으로 발송한다. intro만 용도별로 다르다 */
+    private void sendCodeEmail(String toEmail, String subject, String intro, String verificationCode) {
         try {
-            String subject = "[위밋톡] 이메일 인증번호 안내";
             String fromHeader = String.format("%s <%s>", senderName, senderEmail);
 
             // 모던 HTML 메일 템플릿
@@ -84,7 +102,7 @@ public class EmailServiceImpl implements EmailService {
                                         <h1 style="margin: 0 0 16px 0; font-size: 20px; font-weight: 700; color: #111827; line-height: 1.4;">이메일 인증번호 안내</h1>
                                         <p style="margin: 0 0 24px 0; font-size: 15px; color: #4b5563; line-height: 1.6;">
                                             안녕하세요. <strong>위밋톡(WeMeetTalk)</strong>입니다.<br>
-                                            회원가입 절차를 완료하기 위해 아래의 인증번호를 입력해 주세요.
+                                            %s
                                         </p>
                                         
                                         <!-- 인증번호 강조 박스 -->
@@ -124,7 +142,7 @@ public class EmailServiceImpl implements EmailService {
                 </table>
             </body>
             </html>
-            """.formatted(verificationCode);
+            """.formatted(intro, verificationCode);
 
             // Resend API 요청 객체 생성
             ResendRequest request = new ResendRequest(

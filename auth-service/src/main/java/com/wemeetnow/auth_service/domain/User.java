@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.springframework.lang.Nullable;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -57,6 +58,10 @@ public class User extends BaseTime {
     @Column(name = "uuid", length = 40)
     private String uuid;
 
+    /** 비밀번호 찾기로 비밀번호를 바꾼 시각. 이보다 먼저 발급된 회원 토큰은 모두 거부한다(전체 기기 로그아웃) */
+    @Column(name = "password_changed_at")
+    private Instant passwordChangedAt;
+
     @Builder
     public User(String username, String email, String password, String nickname, String provider, Boolean emailAuth, String phoneNumber, Role role) {
         this.username = username;
@@ -72,6 +77,12 @@ public class User extends BaseTime {
     @Builder
     public User(String uuid) {
         this.uuid = uuid;
+    }
+
+    /** 비밀번호를 바꾸고, 그 전에 로그인돼 있던 모든 기기의 토큰을 무효화한다 */
+    public void resetPassword(String encodedPassword, Instant changedAt) {
+        this.password = encodedPassword;
+        this.passwordChangedAt = changedAt;
     }
 
     public void emailVerifiedSuccess(){

@@ -17,6 +17,8 @@ import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
 import java.security.Key;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.UUID;
 
@@ -190,7 +192,30 @@ public class JwtUtil {
     public boolean isValidMemberAccessToken(String token) {
         return isValidMemberAccessTokenForLogout(token)
                 && !isExpired(token)
-                && !memberTokenRevocationService.isRevoked(token);
+                && !memberTokenRevocationService.isRevoked(token)
+                && !isIssuedBeforePasswordChange(token);
+    }
+
+    /**
+     * 비밀번호 찾기로 비밀번호를 바꾸면 그 전에 발급된 회원 토큰은 모두 거부한다 (전체 기기 로그아웃).
+     * JWT iat는 초 단위로 잘려 저장되므로 변경 시각도 초 단위로 맞춰, 변경 직후 새로 로그인한 토큰은 통과시킨다.
+     */
+    private boolean isIssuedBeforePasswordChange(String token) {
+        Claims claims = extractAllClaims(token);
+        if (claims == null) return true;
+        Long userId;
+        try {
+            userId = getId(token);
+        } catch (NumberFormatException e) {
+            return true;
+        }
+        if (userId == null || userId <= 0) return false;
+        Instant changedAt = userRepository.findById(userId)
+                .map(User::getPasswordChangedAt)
+                .orElse(null);
+        if (changedAt == null) return false;
+        Date issuedAt = claims.getIssuedAt();
+        return issuedAt == null || issuedAt.toInstant().isBefore(changedAt.truncatedTo(ChronoUnit.SECONDS));
     }
 
     public boolean isValidMemberAccessTokenForLogout(String token) {

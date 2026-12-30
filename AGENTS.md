@@ -13,7 +13,7 @@
 ## Spring API Development
 
 For new or materially refactored API endpoints:
-
+[README.md](README.md)
 - Follow the response contract in `.copilot-rules.md` and return `CommonApiResponse<T>`.
 - Document each endpoint with Springdoc `@Operation` and `@ApiResponses`. Write a clear Korean summary and description covering the endpoint purpose, authentication, required request data, and important success/error cases.
 - In `auth-service` controllers, inject the `JwtUtil` bean and call `jwtUtil.getAuthenticatedUser(HttpServletRequest)` to authenticate the caller and resolve the persisted `User`. Use that user's ID for caller-specific operations; do not parse the Authorization header in controllers, trust a caller ID from the request, or hardcode a user ID.

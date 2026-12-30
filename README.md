@@ -1,5 +1,113 @@
 # backend
 
+## macOS에서 로컬 실행
+
+다음 명령은 macOS 터미널에서 실행합니다. 서비스는 각각 별도의 터미널에서
+실행하며, 명령의 기준 디렉터리는 이 `README.md`가 있는 `backend`입니다.
+
+### 1. 사전 설치 및 확인
+
+- **JDK 17**: 두 서비스 모두 Java 17 toolchain을 사용합니다.
+- **PostgreSQL**: 기존 원격 PostgreSQL을 사용하므로 로컬 설치는 필요하지 않습니다.
+  저장소에 서버 버전이 고정되어 있지는 않습니다. 실제 버전과 접속 권한은
+  DB 관리자에게 확인하거나 아래 방법으로 조회하세요.
+- Gradle은 별도로 설치할 필요가 없습니다. 각 서비스의 Gradle Wrapper가 필요한
+  버전을 내려받으므로 최초 실행 시 인터넷 연결이 필요합니다.
+
+Homebrew가 설치되어 있다면 다음과 같이 설치합니다.
+
+```bash
+brew install openjdk@17
+```
+
+각 터미널에서 JDK를 설정하고 버전을 확인합니다.
+
+```bash
+export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
+export PATH="$JAVA_HOME/bin:$PATH"
+java -version
+javac -version
+```
+
+`java`와 `javac`가 모두 17로 표시되는지 확인합니다.
+
+### 2. 원격 PostgreSQL 확인
+
+두 서비스의 `src/main/resources-env/local/application-db.properties`에 기존
+원격 PostgreSQL 접속 설정이 있습니다. 네트워크 및 DB 접속 권한을 확인하세요.
+`DB_URL`, `DB_USER`, `DB_PASSWORD` 환경 변수가 설정되어 있으면 기본값 대신
+해당 값이 사용됩니다.
+
+> **주의:** 두 서비스 모두 `spring.jpa.hibernate.ddl-auto=update`로 설정되어
+> 있어 실행 시 원격 DB의 스키마가 변경될 수 있습니다. 실행 전 대상 DB와
+> 스키마 변경 권한을 확인하세요.
+
+DB 서버 버전과 연결 상태는 기존에 사용하는 DB 클라이언트에서 원격 DB에 접속해
+`SELECT current_database(), current_user, version();`을 실행하여 확인할 수
+있습니다. 클라이언트가 없다면 관리자에게 확인해도 됩니다. 로컬 PostgreSQL
+서버나 클라이언트 설치는 서비스 실행에 필수가 아닙니다.
+
+터미널에서 네트워크 연결만 확인하려면 설정 파일의 원격 호스트와 포트를 사용해
+`nc -vz DB_HOST 5432`를 실행합니다. `DB_HOST`는 실제 호스트로 바꾸세요.
+이는 포트 연결 확인일 뿐 DB 인증이나 서버 버전 확인은 아닙니다.
+
+### 3. auth-service 실행
+
+새 터미널에서 `backend` 디렉터리로 이동한 뒤 실행합니다. 아래 `unset`은
+이전에 설정한 DB 환경 변수를 현재 터미널에서 해제하여 기존 설정의 기본값을
+사용합니다. 별도로 제공받은 원격 DB 환경 변수를 사용한다면 이 줄을 생략하세요.
+
+```bash
+export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
+export PATH="$JAVA_HOME/bin:$PATH"
+unset DB_URL DB_USER DB_PASSWORD
+export SPRING_PROFILES_ACTIVE=local
+cd auth-service
+chmod +x gradlew
+./gradlew bootRun -Pprofile=local
+```
+
+메인 클래스는 `com.wemeetnow.auth_service.AuthServiceApplication`입니다.
+`-Pprofile=local`은 Gradle이 local 설정 파일을 포함하도록 하고,
+`SPRING_PROFILES_ACTIVE=local`은 실행할 Spring 프로파일을 지정합니다.
+시작 로그에서 `local` 프로파일과 포트 `6112`를 확인하세요.
+
+auth-service는 선택적으로 `auth-service/.env.local`을 읽습니다. 이 파일의
+설정이 환경 변수보다 우선할 수 있으므로 `DB_URL`, `DB_USER`, `DB_PASSWORD`가
+있다면 의도한 원격 DB를 가리키는지 확인하세요.
+이메일이나 Google Calendar 연동에 필요한 값은 별도로 준비하며, 비밀 값은
+저장소에 커밋하지 마세요.
+
+### 4. chat-service 실행
+
+auth-service가 시작된 후 **다른 터미널**에서 `backend` 디렉터리로 이동합니다.
+별도로 제공받은 원격 DB 환경 변수를 사용한다면 `unset` 줄을 생략하세요.
+
+```bash
+export JAVA_HOME="$(brew --prefix openjdk@17)/libexec/openjdk.jdk/Contents/Home"
+export PATH="$JAVA_HOME/bin:$PATH"
+unset DB_URL DB_USER DB_PASSWORD
+export SPRING_PROFILES_ACTIVE=local
+cd chat-service
+chmod +x gradlew
+./gradlew bootRun -Pprofile=local
+```
+
+메인 클래스는 `com.wemeetnow.chat_service.ChatServiceApplication`이며,
+시작 로그에서 `local` 프로파일과 포트 `6113`을 확인합니다. chat-service의
+회원 인증은 `http://localhost:6112`의 auth-service에 연결해야 합니다.
+
+### 5. 실행 확인 및 종료
+
+브라우저에서 다음 Swagger UI에 접속합니다.
+
+- auth-service: http://localhost:6112/api/auth/v1/swagger-ui.html
+- chat-service: http://localhost:6113/api/chat/v1/swagger-ui.html
+
+포트가 사용 중이면 `lsof -nP -iTCP:6112 -sTCP:LISTEN` 또는
+`lsof -nP -iTCP:6113 -sTCP:LISTEN`으로 확인하세요. 각 서비스는 실행 중인
+터미널에서 `Ctrl+C`로 종료합니다. 원격 PostgreSQL은 종료하지 않습니다.
+
 ## 회원 로그아웃
 
 - `POST /api/auth/v1/users/logout`에 회원 AccessToken과 같은 로그인에서 발급한

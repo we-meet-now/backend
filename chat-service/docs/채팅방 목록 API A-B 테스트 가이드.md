@@ -12,7 +12,7 @@
 
 Auth 서버는 guestToken에 포함된 UUID를 persisted user와 대조해 검증합니다. Chat API의 URL, query parameter, request body에 UUID나 userId를 넣지 마세요. refreshToken은 Chat API가 아닌 Auth의 refresh endpoint에만 보냅니다.
 
-아래 예시는 로컬 기본 주소 기준입니다.
+아래 예[README.md](../../README.md)시는 로컬 기본 주소 기준입니다.
 
 - Auth: `http://localhost:6112`
 - Chat: `http://localhost:6113`
